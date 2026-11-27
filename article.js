@@ -12,8 +12,16 @@
     const accountStatusText = $('#accountStatusText');
     const accountStatusVerified = $('#accountStatusVerified');
     const planAction = $('#articlePlanAction');
+    const readerGateAction = $('#readerGateAction');
     let currentUser = null;
     let accountStatusRequestId = 0;
+    let currentArticle = null;
+    let articlePreview = '';
+    let fullArticleDisplayed = false;
+    let articleAccessCheckInProgress = false;
+    let articleAccessRefreshQueued = false;
+    let articleAccessPoll = null;
+    let articleViewCounted = false;
 
     const accountDisplayName = (user) => {
         const metadata = user && user.user_metadata ? user.user_metadata : {};
@@ -85,7 +93,10 @@
         }
     };
 
-    const refreshAccountStatus = () => updateAccountStatusBadge(currentUser);
+    const refreshAccountStatus = () => {
+        updateAccountStatusBadge(currentUser);
+        refreshArticleAccess();
+    };
 
     const setStatus = (message, isError) => {
         status.textContent = message;
@@ -116,6 +127,20 @@
     };
 
     const normalizeAuthor = (value) => String(value || '').replace(/^(?:by(?:\s*:\s*|\s+))+/i, '').trim() || 'News Team';
+
+    const firstSentence = (value) => {
+        const firstParagraph = String(value || '')
+            .split(/\r?\n\s*\r?\n/)[0]
+            .trim()
+            .replace(/\s+/g, ' ');
+        if (!firstParagraph) return '';
+        if (typeof Intl.Segmenter === 'function') {
+            const segments = Array.from(new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(firstParagraph));
+            if (segments.length) return segments[0].segment.trim();
+        }
+        const match = firstParagraph.match(/^.*?[.!?](?:["'”’)\]]*)(?=\s|$)/);
+        return match ? match[0].trim() : firstParagraph;
+    };
 
     const articleUrl = (id) => `article.html?id=${encodeURIComponent(String(id))}`;
 
@@ -204,15 +229,105 @@
 
         const content = $('#storyContent');
         content.replaceChildren();
-        const paragraphs = String(contentText || '')
-            .split(/\r?\n\s*\n/)
-            .map((paragraph) => paragraph.trim())
-            .filter(Boolean);
-        paragraphs.forEach((paragraph) => content.append(makeElement('p', paragraph)));
-        if (!paragraphs.length) content.append(makeElement('p', 'No article text has been published.'));
+        if (previewOnly) {
+            const teaser = firstSentence(contentText);
+            content.append(makeElement('p', teaser || 'A preview is not available for this article.'));
+            readerGateAction.href = currentUser ? 'index.html?subscribe=1' : 'index.html?signup=1';
+            readerGateAction.textContent = currentUser ? 'Subscribe Now' : 'Sign In / Sign Up';
+            readerGate.hidden = false;
+            content.append(readerGate);
+            relatedSection.hidden = true;
+            fullArticleDisplayed = false;
+        } else {
+            const paragraphs = String(contentText || '')
+                .split(/\r?\n\s*\n/)
+                .map((paragraph) => paragraph.trim())
+                .filter(Boolean);
+            paragraphs.forEach((paragraph) => content.append(makeElement('p', paragraph)));
+            if (!paragraphs.length) content.append(makeElement('p', 'No article text has been published.'));
+            readerGate.hidden = true;
+            fullArticleDisplayed = true;
+        }
 
         story.hidden = false;
-        readerGate.hidden = !previewOnly;
+    };
+
+    const startArticleAccessPolling = () => {
+        if (articleAccessPoll !== null) return;
+        articleAccessPoll = window.setInterval(() => {
+            if (!document.hidden) refreshArticleAccess();
+        }, 3000);
+    };
+
+    const showArticlePreview = () => {
+        renderArticle(currentArticle, articlePreview, true);
+        setStatus('', false);
+        startArticleAccessPolling();
+    };
+
+    const loadFullArticle = async () => {
+        const { data: content, error: contentError } = await client.rpc(
+            'get_article_content',
+            { p_article_id: String(currentArticle.id) }
+        );
+        if (contentError) throw contentError;
+        renderArticle(currentArticle, content, false);
+        setStatus('', false);
+        if (articleAccessPoll !== null) {
+            window.clearInterval(articleAccessPoll);
+            articleAccessPoll = null;
+        }
+
+        if (!articleViewCounted) {
+            articleViewCounted = true;
+            const { data: updatedViews, error: viewError } = await client.rpc('increment_article_views', {
+                p_article_id: String(currentArticle.id)
+            });
+            if (viewError) {
+                $('#viewCount').textContent = `Views: ${Number(currentArticle.views) || 0}`;
+                setStatus(`Article loaded, but its view counter could not be updated: ${viewError.message}`, true);
+            } else if (updatedViews !== null && updatedViews !== undefined) {
+                $('#viewCount').textContent = `Views: ${updatedViews}`;
+            }
+        }
+
+        try {
+            await loadRelated(currentArticle);
+        } catch (error) {
+            relatedSection.hidden = false;
+            $('#relatedStories').replaceChildren(makeElement('p', `Related stories could not be loaded: ${errorMessage(error)}`, 'data-status'));
+        }
+    };
+
+    const refreshArticleAccess = async () => {
+        if (!client || !currentArticle) return;
+        if (articleAccessCheckInProgress) {
+            articleAccessRefreshQueued = true;
+            return;
+        }
+        articleAccessCheckInProgress = true;
+        try {
+            const { data: canRead, error } = await client.rpc('can_read_all_articles');
+            if (error) throw error;
+            if (canRead === true) {
+                if (!fullArticleDisplayed) await loadFullArticle();
+            } else if (fullArticleDisplayed) {
+                showArticlePreview();
+            }
+        } catch (error) {
+            if (error && error.code === '42501' && currentArticle && !fullArticleDisplayed) {
+                showArticlePreview();
+            } else {
+                setStatus(`Could not verify article access: ${errorMessage(error)}`, true);
+                console.error('Refreshing article access failed:', error);
+            }
+        } finally {
+            articleAccessCheckInProgress = false;
+            if (articleAccessRefreshQueued) {
+                articleAccessRefreshQueued = false;
+                refreshArticleAccess();
+            }
+        }
     };
 
     const loadArticle = async () => {
@@ -228,46 +343,23 @@
         if (!Array.isArray(previews) || !previews.length) {
             throw new Error('This article could not be found or is no longer available.');
         }
-        const article = previews[0];
+        currentArticle = previews[0];
+        articlePreview = String(currentArticle.preview || '');
         const { data: canRead, error: accessError } = await client.rpc('can_read_all_articles');
         if (accessError) throw accessError;
-        if (canRead !== true) {
-            renderArticle(article, article.preview, true);
-            setStatus('', false);
+        if (canRead === true) {
+            try {
+                await loadFullArticle();
+            } catch (error) {
+                if (error && error.code === '42501') {
+                    showArticlePreview();
+                    return;
+                }
+                throw error;
+            }
             return;
         }
-
-        const { data: content, error: contentError } = await client.rpc(
-            'get_article_content',
-            { p_article_id: id }
-        );
-        if (contentError) {
-            if (contentError.code === '42501') {
-                renderArticle(article, article.preview, true);
-                setStatus('', false);
-                return;
-            }
-            throw contentError;
-        }
-        renderArticle(article, content, false);
-        setStatus('', false);
-
-        const { data: updatedViews, error: viewError } = await client.rpc('increment_article_views', {
-            p_article_id: String(article.id)
-        });
-        if (viewError) {
-            $('#viewCount').textContent = `Views: ${Number(article.views) || 0}`;
-            setStatus(`Article loaded, but its view counter could not be updated: ${viewError.message}`, true);
-        } else if (updatedViews !== null && updatedViews !== undefined) {
-            $('#viewCount').textContent = `Views: ${updatedViews}`;
-        }
-
-        try {
-            await loadRelated(article);
-        } catch (error) {
-            relatedSection.hidden = false;
-            $('#relatedStories').replaceChildren(makeElement('p', `Related stories could not be loaded: ${errorMessage(error)}`, 'data-status'));
-        }
+        showArticlePreview();
     };
 
     $('#year').textContent = String(new Date().getFullYear());
@@ -284,6 +376,7 @@
         client.auth.onAuthStateChange((_event, session) => {
             currentUser = session && session.user ? session.user : null;
             updateAccountStatusBadge(currentUser);
+            refreshArticleAccess();
         });
         window.addEventListener('focus', refreshAccountStatus);
         document.addEventListener('visibilitychange', () => {

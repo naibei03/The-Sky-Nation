@@ -514,7 +514,8 @@
     };
 
     const errorMessage = (error) => {
-        const message = error && error.message ? error.message : String(error);
+        const rawMessage = error && error.message ? error.message : String(error);
+        const message = rawMessage.replace(/\bpaystack\b/gi, 'M-Pesa payment service');
         return /failed to fetch|networkerror/i.test(message)
             ? `${message}. Supabase is unreachable; verify the project URL in supabase-client.js, confirm the project is active, and check network/DNS access.`
             : message;
@@ -992,7 +993,7 @@
             referenceInput.required = !isMpesa;
             referenceInput.placeholder = referencePlaceholders[checked.value] || 'Enter payment reference';
             $('#subscriptionCheckoutNote').textContent = isMpesa
-                ? 'M-Pesa payments are confirmed by Paystack before your subscription is activated.'
+                ? 'M-Pesa payment confirmation is required before your subscription is activated.'
                 : 'Checkout is a placeholder. Requests stay pending until the newsroom verifies payment.';
             $('#paymentReferenceHelp').textContent = 'Enter the transaction reference from your payment confirmation. The newsroom will verify it before activating your subscription.';
         };

@@ -127,12 +127,13 @@
         .data-status { color: var(--muted); font-size: 0.95rem; }
         .data-status[data-state="error"] { color: #b91c1c; }
         .reader-gate {
+            margin-top: 1.25rem;
             padding: 1.5rem;
             border: 1px solid #bfdbfe;
             border-radius: 10px;
             background: #eff6ff;
         }
-        .reader-gate h1 { margin: 0 0 0.75rem; color: var(--navy); }
+        .reader-gate h2 { margin: 0 0 0.75rem; color: var(--navy); font-size: 1.25rem; }
         .reader-gate p { margin: 0 0 1rem; }
         .reader-gate a {
             display: inline-block;
@@ -195,13 +196,6 @@
     <main class="page-layout">
         <div>
             <p class="data-status" id="articleStatus" role="status" aria-live="polite">Loading article…</p>
-            <section class="reader-gate" id="readerGate" hidden>
-                <h1>Subscriber access required</h1>
-                <p>Sign up or log in with a confirmed email, then choose a plan. Full access begins after the newsroom verifies your payment.</p>
-                <a href="index.html?signup=1">Sign up</a>
-                <a href="index.html?login=1">Log in</a>
-                <a href="index.html?subscribe=1">View plans</a>
-            </section>
             <article class="story" id="story" hidden>
                 <figure class="story-image" id="storyImage"></figure>
                 <div class="story-body">
@@ -209,7 +203,13 @@
                     <h1 id="storyTitle"></h1>
                     <p class="meta" id="storyMeta"></p>
                     <p class="view-count" id="viewCount"></p>
-                    <div class="story-content" id="storyContent"></div>
+                    <div class="story-content" id="storyContent">
+                        <section class="reader-gate" id="readerGate" hidden aria-labelledby="readerGateTitle">
+                            <h2 id="readerGateTitle">Subscribe to Continue Reading</h2>
+                            <p>Get full access to this article and all subscriber stories.</p>
+                            <a id="readerGateAction" href="index.html?signup=1">Sign In / Sign Up</a>
+                        </section>
+                    </div>
                 </div>
             </article>
             <section class="related-section" id="relatedSection" hidden>
