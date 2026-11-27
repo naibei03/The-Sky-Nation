@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Editorial Admin | The Sky Nation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --navy: #0b3b8c;
+            --dark-navy: #072760;
+            --sky: #0284c7;
+            --text: #0f172a;
+            --muted: #475569;
+            --border: #e2e8f0;
+            --paper: #fff;
+            --background: #f8fafc;
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--background); color: var(--text); font: 16px/1.6 Inter, sans-serif; }
+        a { color: inherit; }
+        .site-header { background: var(--navy); color: #fff; }
+        .header-inner, main, .footer-inner { width: 100%; max-width: 100%; margin: 0; padding-inline: 24px; }
+        .header-inner { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+        .brand { color: #fff; font: 700 1.2rem/1.2 Merriweather, Georgia, serif; letter-spacing: 0.04em; text-decoration: none; }
+        .brand span { color: #7dd3fc; }
+        .back-link { color: #dbeafe; font-weight: 600; text-decoration: none; }
+        main { padding-block: 1.5rem 2.5rem; }
+        h1, h2, h3 { font-family: Merriweather, Georgia, serif; }
+        h1 { margin: 0 0 0.5rem; color: var(--navy); font-size: clamp(1.5rem, 3vw, 2rem); }
+        h2 { margin: 0 0 1rem; color: var(--navy); font-size: 1.25rem; }
+        .intro, .help { color: var(--muted); }
+        .panel { margin-top: 1.25rem; padding: clamp(1rem, 2vw, 1.5rem); background: var(--paper); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04); }
+        .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+        .field { display: flex; flex-direction: column; gap: 0.35rem; }
+        .field.full { grid-column: 1 / -1; }
+        label { font-weight: 600; }
+        input, textarea, select {
+            width: 100%;
+            padding: 0.7rem 0.75rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: #fff;
+            color: var(--text);
+            font: inherit;
+        }
+        textarea { min-height: 180px; resize: vertical; }
+        input:focus, textarea:focus, select:focus { outline: 3px solid rgba(2, 132, 199, 0.2); border-color: var(--sky); }
+        .checkbox-field { display: flex; align-items: center; gap: 0.6rem; }
+        .checkbox-field input { width: auto; }
+        button, .button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            border: 0;
+            border-radius: 6px;
+            padding: 0.7rem 1rem;
+            background: var(--sky);
+            color: #fff;
+            font: 600 0.95rem/1.2 Inter, sans-serif;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        button:hover, .button:hover { background: #0369a1; }
+        button.secondary { background: var(--navy); }
+        button.danger { background: #b91c1c; }
+        button:disabled { cursor: wait; opacity: 0.65; }
+        .form-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem; }
+        .status { min-height: 1.5em; margin: 0.75rem 0 0; color: var(--muted); }
+        .status[data-state="error"] { color: #b91c1c; }
+        .status[data-state="success"] { color: #166534; }
+        .mfa-qr { display: block; width: min(240px, 100%); margin: 1rem 0; padding: 0.75rem; background: #fff; border: 1px solid var(--border); }
+        .mfa-code { max-width: 14rem; letter-spacing: 0.2em; }
+        .admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+        #adminPanel { margin: 0; }
+        .dashboard-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 1.25rem; }
+        .dashboard-sidebar { position: sticky; top: 1.25rem; margin-top: 1.25rem; padding: 0.75rem; background: var(--paper); border: 1px solid var(--border); border-radius: 10px; }
+        .dashboard-nav { display: grid; gap: 0.35rem; }
+        .dashboard-nav button { justify-content: flex-start; width: 100%; border: 0; background: transparent; color: var(--muted); font-weight: 700; }
+        .dashboard-nav button:hover { background: #eff6ff; color: var(--navy); }
+        .dashboard-nav button.active { background: var(--navy); color: #fff; }
+        .dashboard-nav button { align-items: center; }
+        .nav-label { flex: 1; }
+        .nav-count { min-width: 1.6rem; padding: 0.12rem 0.35rem; border-radius: 999px; background: #e2e8f0; color: var(--muted); text-align: center; font-size: 0.75rem; line-height: 1.35; }
+        .dashboard-nav button.active .nav-count { background: rgba(255, 255, 255, 0.16); color: #fff; }
+        .dashboard-content { min-width: 0; }
+        .dashboard-content > .panel { display: none; }
+        .dashboard-content > .panel.active { display: block; }
+        .dashboard-content > .panel.overview-panel { display: block; }
+        .dashboard-content[data-view="overview"] > .panel.overview-panel { display: block; }
+        .dashboard-content:not([data-view="overview"]) > .panel.overview-panel { display: none; }
+        .overview-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
+        .overview-card { padding: 1rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+        .overview-card span { display: block; color: var(--muted); font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+        .overview-card strong { display: block; margin-top: 0.2rem; color: var(--navy); font-size: 1.7rem; line-height: 1.2; }
+        .workspace-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+        .workspace-heading p { margin: 0; }
+        .dashboard-refresh { display: inline-flex; align-items: center; gap: 0.5rem; }
+        .overview-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; }
+        #adminLastUpdated { color: var(--muted); font-size: 0.82rem; }
+        .content-list { list-style: none; margin: 0; padding: 0; }
+        .content-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--border); }
+        .content-list h3 { margin: 0 0 0.25rem; font-size: 1rem; line-height: 1.4; }
+        .content-list p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+        .content-list .ad-preview { width: min(220px, 100%); aspect-ratio: 16 / 9; margin-top: 0.65rem; border-radius: 6px; object-fit: cover; }
+        .item-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        [hidden] { display: none !important; }
+        footer { padding: 1.25rem 0; background: var(--dark-navy); color: #e2e8f0; }
+        .footer-inner { font-size: 0.9rem; }
+        @media (max-width: 640px) {
+            .form-grid { grid-template-columns: 1fr; }
+            .field.full { grid-column: auto; }
+            .content-list li, .admin-toolbar { align-items: stretch; flex-direction: column; }
+            .item-actions button { flex: 1; }
+            .header-inner, main, .footer-inner { padding-inline: 20px; }
+            .dashboard-shell { grid-template-columns: 1fr; }
+            .dashboard-sidebar { position: static; }
+            .dashboard-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+    </style>
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+    <script defer src="./supabase-client.js"></script>
+    <script defer src="./admin.js"></script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-inner">
+            <a class="brand" href="index.html">THE SKY <span>NATION</span></a>
+            <a class="back-link" href="index.html">View homepage</a>
+        </div>
+    </header>
+    <main>
+        <h1>Newsroom Login</h1>
+
+        <section class="panel" id="loginPanel">
+            <h2>Sign in</h2>
+            <form id="adminLoginForm">
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="adminEmail">Email</label>
+                        <input id="adminEmail" type="email" autocomplete="username" required>
+                    </div>
+                    <div class="field">
+                        <label for="adminPassword">Password</label>
+                        <input id="adminPassword" type="password" autocomplete="current-password" required>
+                    </div>
+                </div>
+                <div class="form-actions"><button type="submit" id="adminLoginButton">Sign in</button></div>
+                <p class="status" id="adminLoginStatus" role="status" aria-live="polite"></p>
+            </form>
+        </section>
+
+        <section class="panel" id="mfaPanel" hidden>
+            <h2 id="mfaTitle">Secure admin sign-in</h2>
+            <div id="mfaEnrollment" hidden>
+                <p>Scan this QR code with an authenticator app on your private device. Never share the QR code or verification codes.</p>
+                <img class="mfa-qr" id="mfaQrCode" alt="Authenticator app setup QR code">
+                <form id="mfaEnrollmentForm">
+                    <div class="field">
+                        <label for="mfaEnrollmentCode">Authenticator code</label>
+                        <input class="mfa-code" id="mfaEnrollmentCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+                    </div>
+                    <div class="form-actions"><button type="submit" id="mfaEnrollmentButton">Enable MFA</button></div>
+                </form>
+                <p class="help">If you lose your authenticator device, the project owner must reset MFA for your account.</p>
+            </div>
+            <div id="mfaChallenge" hidden>
+                <p>Enter the current six-digit code from your authenticator app to continue.</p>
+                <form id="mfaChallengeForm">
+                    <div class="field">
+                        <label for="mfaChallengeCode">Authenticator code</label>
+                        <input class="mfa-code" id="mfaChallengeCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+                    </div>
+                    <div class="form-actions"><button type="submit" id="mfaChallengeButton">Verify and continue</button></div>
+                </form>
+            </div>
+            <p class="status" id="mfaStatus" role="status" aria-live="polite"></p>
+            <button class="secondary" type="button" id="mfaSignOut">Cancel and sign out</button>
+        </section>
+
+        <section id="adminPanel" hidden>
+            <div class="panel admin-toolbar">
+                <div>
+                    <h2>Publishing dashboard</h2>
+                    <p class="help" id="adminIdentity"></p>
+                </div>
+                <div class="item-actions">
+                    <button class="secondary" type="button" id="refreshAdminDataButton">Refresh data</button>
+                    <button class="secondary" type="button" id="adminSignOut">Sign out</button>
+                </div>
+            </div>
+            <div class="dashboard-shell">
+                <aside class="dashboard-sidebar" aria-label="Publishing sections">
+                    <nav class="dashboard-nav">
+                        <button type="button" class="active" data-view="overview" aria-current="page"><span class="nav-label">Overview</span></button>
+                        <button type="button" data-view="publish"><span class="nav-label">Publish</span></button>
+                        <button type="button" data-view="articles"><span class="nav-label">Articles</span><span class="nav-count" id="navArticleCount">0</span></button>
+                        <button type="button" data-view="topics"><span class="nav-label">Topics</span><span class="nav-count" id="navTopicCount">0</span></button>
+                        <button type="button" data-view="ads"><span class="nav-label">Advertisements</span></button>
+                        <button type="button" data-view="subscriptions"><span class="nav-label">Subscriptions</span><span class="nav-count" id="navSubscriptionCount">0</span></button>
+                        <button type="button" data-view="stories"><span class="nav-label">Stories</span><span class="nav-count" id="navStoryCount">0</span></button>
+                    </nav>
+                </aside>
+                <div class="dashboard-content" id="dashboardContent" data-view="overview">
+                    <section class="panel overview-panel">
+                        <div class="workspace-heading">
+                            <div>
+                                <h2>Newsroom overview</h2>
+                                <p class="help">Manage publication and reader activity from one place.</p>
+                            </div>
+                        </div>
+                        <div class="overview-grid">
+                            <div class="overview-card"><span>Articles</span><strong id="articleCount">0</strong></div>
+                            <div class="overview-card"><span>Topics</span><strong id="topicCount">0</strong></div>
+                            <div class="overview-card"><span>Subscriptions</span><strong id="subscriptionCount">0</strong></div>
+                            <div class="overview-card"><span>Story submissions</span><strong id="storyCount">0</strong></div>
+                        </div>
+                    </section>
+
+                    <section class="panel" data-panel="publish">
+                        <h2>Publish an article</h2>
+                        <form id="articleForm">
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="articleTitle">Headline</label>
+                            <input id="articleTitle" maxlength="240" required>
+                        </div>
+                        <div class="field">
+                            <label for="articleCategory">Category</label>
+                            <input id="articleCategory" maxlength="80" placeholder="News, Politics, Business…" required>
+                        </div>
+                        <div class="field">
+                            <label for="articleAuthor">Byline</label>
+                            <input id="articleAuthor" maxlength="120" required>
+                        </div>
+                        <div class="field">
+                            <label for="articleImage">Article image</label>
+                            <input id="articleImage" type="file" accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif">
+                            <small>JPEG, PNG, WebP, or AVIF images up to 8 MB are uploaded to the article-images bucket.</small>
+                        </div>
+                        <div class="field full">
+                            <label for="articleContent">Article text</label>
+                            <textarea id="articleContent" maxlength="50000" required></textarea>
+                        </div>
+                        <label class="checkbox-field field full">
+                            <span><input id="articleBreaking" type="checkbox"> Mark as breaking news</span>
+                        </label>
+                    </div>
+                    <div class="form-actions"><button type="submit" id="publishButton">Publish article</button></div>
+                    <p class="status" id="publishStatus" role="status" aria-live="polite"></p>
+                        </form>
+                    </section>
+
+                    <section class="panel" data-panel="articles">
+                <h2>Published articles</h2>
+                <ul class="content-list" id="adminArticles" aria-live="polite"></ul>
+                <p class="status" id="articlesStatus" role="status" aria-live="polite"></p>
+            </section>
+
+                    <section class="panel" data-panel="topics">
+                <h2>Reader topics</h2>
+                <ul class="content-list" id="adminTopics" aria-live="polite"></ul>
+                <p class="status" id="topicsStatus" role="status" aria-live="polite"></p>
+            </section>
+
+                    <section class="panel" data-panel="ads">
+                <h2>Manage Advertisements</h2>
+                <p class="help">Ads use the existing article-images storage bucket. Run <code>ads-setup.sql</code> after the base Supabase setup before managing ads.</p>
+                <form id="adForm">
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="adTitle">Ad title</label>
+                            <input id="adTitle" maxlength="160" required>
+                        </div>
+                        <div class="field">
+                            <label for="adTargetUrl">Target link URL</label>
+                            <input id="adTargetUrl" type="url" inputmode="url" placeholder="https://example.com" required>
+                        </div>
+                        <div class="field full">
+                            <label for="adBody">Ad text (optional)</label>
+                            <textarea id="adBody" maxlength="800" rows="3"></textarea>
+                        </div>
+                        <div class="field full">
+                            <label for="adImage">Ad image (optional)</label>
+                            <input id="adImage" type="file" accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif">
+                            <small>JPEG, PNG, WebP, or AVIF, up to 8 MB.</small>
+                        </div>
+                        <label class="checkbox-field field full">
+                            <span><input id="adActive" type="checkbox" checked> Show this ad on the homepage</span>
+                        </label>
+                    </div>
+                    <div class="form-actions"><button type="submit" id="saveAdButton">Save advertisement</button></div>
+                    <p class="status" id="adFormStatus" role="status" aria-live="polite"></p>
+                </form>
+            </section>
+
+            <section class="panel" data-panel="ads">
+                <h2>Advertisements</h2>
+                <ul class="content-list" id="adminAds" aria-live="polite"></ul>
+                <p class="status" id="adsStatus" role="status" aria-live="polite"></p>
+                    </section>
+
+                    <section class="panel" data-panel="subscriptions">
+                <h2>Subscription requests</h2>
+                <p class="help">Verify the payment reference before activating a plan.</p>
+                <ul class="content-list" id="adminSubscriptions" aria-live="polite"></ul>
+                <p class="status" id="subscriptionsStatus" role="status" aria-live="polite"></p>
+            </section>
+
+                    <section class="panel" data-panel="stories">
+                <h2>Contributor story submissions</h2>
+                <p class="help">Review the private verification document and confirm both fee statuses before approval.</p>
+                <ul class="content-list" id="adminStorySubmissions" aria-live="polite"></ul>
+                <p class="status" id="storySubmissionsStatus" role="status" aria-live="polite"></p>
+                    </section>
+                </div>
+            </div>
+        </section>
+    </main>
+    <footer><div class="footer-inner">© <span id="year"></span> The Sky Nation</div></footer>
+</body>
+</html>

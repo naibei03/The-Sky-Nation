@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Sky Nation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+    <script defer src="./supabase-client.js"></script>
+    <script defer src="./index.js"></script>
+    <style>
+        :root {
+            --primary-blue: #0b3b8c;
+            --secondary-blue: #1e40af;
+            --accent-sky: #0284c7;
+            --light-gray: #f1f5f9;
+            --dark-gray: #0f172a;
+            --menu-bg: #0b3b8c;
+            --breaking-news: #dc2626;
+            --breaking-badge: #991b1b;
+            --border-soft: #e2e8f0;
+            --font-body: 'Inter', sans-serif;
+            --font-heading: 'Merriweather', Georgia, serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: var(--font-body);
+            line-height: 1.6;
+            color: var(--dark-gray);
+            background-color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ================= HEADER ================= */
+        header {
+            background: var(--primary-blue);
+            color: #fff;
+            box-shadow: 0 4px 16px rgba(11, 59, 140, 0.18);
+        }
+
+        .header-actions { display: flex; align-items: center; gap: 0.5rem; }
+
+        .btn {
+            padding: 0.6rem 1rem;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 0.95rem;
+            line-height: 1;
+        }
+
+        .btn-subscribe,
+        .btn-login,
+        .btn-signup {
+            background: transparent;
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.48);
+        }
+        .btn-subscribe:hover,
+        .btn-login:hover,
+        .btn-signup:hover { background: rgba(255, 255, 255, 0.12); }
+        .header-actions .btn[hidden] { display: none; }
+
+        .btn-post {
+            background: var(--accent-sky);
+            color: #fff;
+            border: 1px solid var(--accent-sky);
+            border-radius: 6px;
+            font-weight: 600;
+        }
+        .btn-post:hover { background: #0369a1; border-color: #0369a1; }
+
+        /* ================= MODALS ================= */
+        .modal, .policy-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background-color: rgba(0,0,0,0.55);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 1rem;
+        }
+        .modal.show, .policy-modal.show { display: flex; }
+
+        .modal-content, .policy-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 500px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            position: relative;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .policy-content { max-width: 800px; }
+
+        .close-btn, .policy-close {
+            position: absolute;
+            top: 12px; right: 15px;
+            font-size: 1.6rem;
+            line-height: 1;
+            cursor: pointer;
+            color: #666;
+            background: none; border: none;
+        }
+        .close-btn:hover, .policy-close:hover { color: #333; }
+
+        .form-group { margin-bottom: 1.25rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 500; }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1rem;
+            font-family: inherit;
+        }
+        .form-group textarea { min-height: 150px; resize: vertical; }
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: var(--primary-blue);
+            box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.12);
+        }
+
+        .form-submit {
+            width: 100%;
+            padding: 0.75rem;
+            background-color: var(--accent-sky);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 1rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .form-submit:hover { background-color: #0369a1; }
+
+        .form-footer { margin-top: 1rem; text-align: center; font-size: 0.9rem; }
+        .form-footer a { color: var(--primary-blue); text-decoration: none; }
+        .form-footer a:hover { text-decoration: underline; }
+
+        .form-title { margin-bottom: 1.5rem; color: var(--primary-blue); text-align: center; }
+        .checkout-placeholder, .submission-note {
+            margin: 0.75rem 0;
+            padding: 0.75rem;
+            border: 1px solid #bfdbfe;
+            border-radius: 6px;
+            background: #eff6ff;
+            color: #1e3a8a;
+            font-size: 0.9rem;
+        }
+        .story-modal .modal-content { max-width: 680px; }
+        .form-group small { display: block; margin-top: 0.35rem; color: #475569; }
+        .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; }
+        .form-grid .form-group { min-width: 0; }
+        .form-grid .full-width { grid-column: 1 / -1; }
+        .form-grid input[readonly] { background: #f1f5f9; color: #475569; }
+        .password-strength { color: #475569; font-size: 0.82rem; }
+        @media (max-width: 640px) {
+            .form-grid { grid-template-columns: 1fr; }
+            .form-grid .full-width { grid-column: auto; }
+        }
+        .premium-lock {
+            margin: 1rem 0;
+            padding: 1.25rem;
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+            background: #eff6ff;
+        }
+        .premium-lock h2 { margin: 0 0 0.5rem; color: var(--primary-blue); }
+        .premium-lock p { margin: 0.5rem 0 1rem; }
+
+        .forgot-password-link {
+            font-size: 0.9rem;
+            color: var(--primary-blue);
+            text-decoration: none;
+        }
+        .forgot-password-link:hover { text-decoration: underline; }
+
+        .reset-status {
+            color: #28a745;
+            text-align: center;
+            margin-top: 1rem;
+        }
+        .reset-status[data-state="error"] { color: #b91c1c; }
+        .reset-status[hidden] { display: none; }
+
+        .reset-instructions {
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+
+        .payment-methods { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.5rem; }
+        .payment-methods h3 { margin-bottom: 0.25rem; }
+
+        .payment-method {
+            display: flex;
+            align-items: flex-start;
+            padding: 0.75rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .payment-method:hover { border-color: var(--primary-blue); }
+        .payment-method.selected {
+            border-color: var(--primary-blue);
+            background-color: rgba(15, 23, 42, 0.04);
+        }
+        .payment-method input { margin-right: 1rem; margin-top: 6px; }
+        .payment-details { display: none; margin-top: 0.5rem; padding: 0.75rem; background-color: #f9f9f9; border-radius: 4px; font-size: 0.9rem; }
+        .payment-details.active { display: block; }
+        .payment-icon { font-size: 1.5rem; margin-right: 1rem; color: var(--primary-blue); }
+
+        /* ================= NAV ================= */
+        .main-nav {
+            background-color: var(--menu-bg);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .nav-inner {
+            width: 100%;
+            max-width: 100%;
+            margin: 0 auto;
+            padding: 0.65rem 24px;
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+        }
+        .main-nav { position: sticky; top: 0; z-index: 80; }
+        .nav-brand {
+            flex: 0 0 auto;
+            font: 700 1.12rem/1.2 var(--font-heading);
+            letter-spacing: 0.045em;
+            white-space: nowrap;
+        }
+        .nav-brand a {
+            color: #fff;
+            text-decoration: none;
+        }
+        .nav-brand span { color: #7dd3fc; }
+        .nav-brand-group { display: flex; align-items: center; gap: 0.7rem; flex: 0 0 auto; }
+        .live-updates-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.45rem 0.65rem;
+            border: 1px solid rgba(255,255,255,0.28);
+            border-radius: 999px;
+            background: #991b1b;
+            color: #fff;
+            font-size: 0.76rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-decoration: none;
+            white-space: nowrap;
+            animation: live-pulse 1.15s ease-in-out infinite;
+        }
+        .live-updates-btn:hover { background: #7f1d1d; }
+        @keyframes live-pulse {
+            50% { box-shadow: 0 0 0 4px rgba(220,38,38,0.22); opacity: 0.78; }
+        }
+        .nav-menu {
+            display: flex;
+            flex: 1;
+            list-style: none;
+            gap: 0.15rem;
+            padding: 0;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .nav-menu li { position: relative; }
+
+        .nav-link {
+            text-decoration: none;
+            color: white;
+            font-weight: 500;
+            text-transform: capitalize;
+            transition: color 0.2s, background-color 0.2s;
+            padding: 0.6rem 0.55rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border-radius: 6px;
+            white-space: nowrap;
+        }
+        .nav-link:hover { color: #fff; background: rgba(2, 132, 199, 0.3); }
+        .nav-link.active {
+            color: #fff;
+            font-weight: 600;
+            background: var(--secondary-blue);
+        }
+        /* ================= LIVE DROPDOWN & BLINK ================= */
+        .live-dropdown { position: relative; }
+
+        .live-badge {
+            display: inline-block;
+            background: var(--accent-sky);
+            color: #fff;
+            font-size: 0.7em;
+            font-weight: bold;
+            border-radius: 6px;
+            padding: 2px 7px;
+            vertical-align: middle;
+            animation: liveblink 1s infinite alternate;
+        }
+
+        @keyframes liveblink {
+            0% { opacity: 1; box-shadow: 0 0 8px var(--accent-sky); }
+            100% { opacity: 0.4; box-shadow: 0 0 0 transparent; }
+        }
+
+        .live-menu {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            background-color: white;
+            min-width: 180px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+            border-radius: 6px;
+            z-index: 100;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+
+        .live-dropdown:hover .live-menu { display: block; }
+
+        .live-menu a {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            text-decoration: none;
+            color: var(--dark-gray);
+            font-weight: 500;
+            transition: background 0.2s;
+            border-bottom: 1px solid #eee;
+        }
+        .live-menu a:last-child { border-bottom: none; }
+        .live-menu a:hover { background-color: #f1f1f1; color: var(--primary-blue); }
+
+        .fa-facebook { color: #1877F2; }
+        .fa-twitter { color: #1DA1F2; }
+        .fa-youtube { color: #FF0000; }
+
+        /* ================= BREAKING NEWS ================= */
+        .breaking-news {
+            background-color: var(--breaking-news);
+            color: #fff;
+            padding: 0 1rem;
+            text-align: left;
+            font-weight: bold;
+            margin: 0 0 0.75rem;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(220, 38, 38, 0.2);
+        }
+        .breaking-news[hidden] { display: none; }
+        .breaking-news-inner {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding-inline: 24px;
+        }
+        .breaking-label {
+            flex: 0 0 auto;
+            align-self: center;
+            display: flex;
+            align-items: center;
+            min-height: 40px;
+            padding: 0 0.75rem;
+            background: var(--breaking-badge);
+            color: #fff;
+            font-size: 0.75rem;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+        .breaking-news-content {
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            padding: 0.4rem 0.75rem;
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+        .breaking-news-track {
+            display: flex;
+            width: max-content;
+            animation: breaking-marquee 24s linear infinite;
+            will-change: transform;
+        }
+        .breaking-news-group {
+            flex: 0 0 auto;
+            padding-right: 3rem;
+        }
+        .breaking-news-group a,
+        .breaking-news-group span {
+            display: block;
+            color: #fff;
+            font-weight: 700;
+            white-space: nowrap;
+            text-decoration: none;
+        }
+        .breaking-news-group a:hover { text-decoration: underline; }
+        .breaking-news:hover .breaking-news-track,
+        .breaking-news:focus-within .breaking-news-track { animation-play-state: paused; }
+
+        @keyframes breaking-marquee {
+            from { transform: translateX(-50%); }
+            to { transform: translateX(0); }
+        }
+
+        /* ================= CONTENT ================= */
+        .content-area {
+            width: 100%;
+            max-width: 100%;
+            padding: 0 24px;
+            flex: 1 0 auto;
+            margin: 0 auto 1rem;
+            display: grid;
+            grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+            gap: 1.5rem;
+            align-items: start;
+        }
+
+        .content-area > * { min-width: 0; }
+
+        .main-content {
+            background-color: #fff;
+            padding: 1.25rem;
+            border: 1px solid var(--border-soft);
+            border-radius: 10px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        }
+
+        .article-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1rem;
+        }
+
+        .article {
+            min-width: 0;
+            padding: 1.25rem;
+            background: #fff;
+            border: 1px solid var(--border-soft);
+            border-radius: 9px;
+            transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+        }
+        .article.category-placeholder { grid-column: 1 / -1; }
+        .article:hover {
+            border-color: #cbd5e1;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
+            transform: translateY(-2px);
+        }
+        .article.featured-article {
+            grid-column: 1 / -1;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0;
+            padding: 0;
+            background: #fff;
+            border: 1px solid var(--border-soft);
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+            overflow: hidden;
+        }
+        .article.featured-article:hover {
+            border-color: #bfdbfe;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+        }
+        .featured-thumbnail {
+            display: block;
+            width: 100%;
+            aspect-ratio: 21 / 9;
+            max-height: 240px;
+            overflow: hidden;
+            border: 0;
+            border-radius: 0;
+            background:
+                linear-gradient(135deg, rgba(15, 23, 42, 0.04), rgba(15, 23, 42, 0.18)),
+                linear-gradient(135deg, #bfdbfe, #e0f2fe);
+        }
+        .featured-thumbnail img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 40%;
+        }
+        .news-card-image {
+            display: grid;
+            place-items: center;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            max-height: 180px;
+            margin-bottom: 0.75rem;
+            overflow: hidden;
+            border-radius: 8px;
+            color: #334155;
+            background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+        }
+        .news-card-image img { width: 100%; height: 100%; object-fit: cover; }
+        .news-card-image span {
+            padding: 0.35rem 0.55rem;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.88);
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+        .news-card-image--business { background: linear-gradient(135deg, #dbeafe, #bae6fd); }
+        .news-card-image--education { background: linear-gradient(135deg, #e0e7ff, #bfdbfe); }
+        .news-card-image--climate { background: linear-gradient(135deg, #cffafe, #bae6fd); }
+        .featured-article .article-copy {
+            min-width: 0;
+            width: 100%;
+            max-width: calc(75ch + 4rem);
+            padding: 1.25rem;
+        }
+        .featured-article h3 { font-size: clamp(1.5rem, 2.5vw, 2rem); }
+        .article-kicker {
+            display: inline-block;
+            margin-bottom: 0.45rem;
+            padding: 0.3rem 0.65rem;
+            border-radius: 999px;
+            background: #e0f2fe;
+            color: var(--secondary-blue);
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+        .premium-tag {
+            display: inline-block;
+            margin: 0 0 0.45rem 0.45rem;
+            padding: 0.25rem 0.55rem;
+            border-radius: 999px;
+            background: #fef3c7;
+            color: #92400e;
+            font-size: 0.7rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+        .more-news-title {
+            grid-column: 1 / -1;
+            margin: 0;
+            color: var(--primary-blue);
+            font: 700 1.2rem/1.4 var(--font-heading);
+        }
+
+        .article h3 {
+            color: var(--primary-blue);
+            margin-bottom: 0.4rem;
+            font: 700 1.2rem/1.35 var(--font-heading);
+        }
+        .article-meta {
+            color: #475569;
+            font-size: 0.88rem;
+            margin-bottom: 0.55rem;
+        }
+        .article p { margin-bottom: 0.6rem; line-height: 1.6; }
+        .featured-article p,
+        .article:not(.featured-article) p {
+            max-width: 75ch;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        .article .read-more {
+            color: var(--accent-sky);
+            font-weight: 700;
+            text-decoration: none;
+        }
+        .article .read-more:hover { text-decoration: underline; }
+
+        .sidebar { display: flex; flex-direction: column; gap: 1rem; }
+
+        .ad-unit {
+            background-color: #fff;
+            padding: 0.85rem;
+            border: 1px solid var(--border-soft);
+            border-radius: 10px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        }
+        .ad-unit h3 {
+            margin-bottom: 0.65rem;
+            color: var(--primary-blue);
+            font: 700 1rem/1.4 var(--font-heading);
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid var(--border-soft);
+        }
+        .trending-unit h3 {
+            border-bottom: 2px solid #f59e0b;
+            animation: trending-heading-pulse 2.4s ease-in-out infinite;
+        }
+
+        @keyframes trending-heading-pulse {
+            0%, 100% { border-bottom-color: #f59e0b; }
+            50% { border-bottom-color: #dc2626; }
+        }
+
+        .ad-placeholder {
+            width: 100%;
+            max-width: 300px;
+            height: 150px;
+            aspect-ratio: auto;
+            margin: 0 auto;
+            padding: 1rem;
+            display: grid;
+            place-content: center;
+            gap: 0.5rem;
+            border: 1px dashed #cbd5e1;
+            border-radius: 8px;
+            background: #f8fafc;
+            color: #475569;
+            text-align: center;
+        }
+        .ad-label {
+            margin-bottom: 0.5rem;
+            color: #64748b;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+        }
+        .ad-placeholder strong { color: var(--primary-blue); }
+        .ad-placeholder span { font-size: 0.88rem; }
+        .data-status {
+            margin: 0.5rem 0;
+            color: #475569;
+            font-size: 0.92rem;
+        }
+        .data-status[data-state="error"] { color: #b91c1c; }
+        .featured-thumbnail .image-placeholder,
+        .news-card-image .image-placeholder {
+            color: #475569;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        .topic-items { list-style: none; }
+        .topic-items li {
+            padding: 0.55rem 0;
+            border-bottom: 1px solid var(--border-soft);
+        }
+        .topic-items li:last-child { border-bottom: 0; padding-bottom: 0; }
+        .topic-items p { margin-top: 0.25rem; color: #475569; font-size: 0.9rem; }
+        .topic-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.75rem; }
+        .topic-actions .btn { width: 100%; border: 1px solid #bfdbfe; background: #eff6ff; color: var(--primary-blue); text-align: center; }
+        .topic-actions .btn:hover { background: #dbeafe; }
+        .community-actions { display: grid; gap: 0.5rem; }
+        .community-actions .btn-post { width: 100%; text-align: center; }
+        .trending-list {
+            list-style: none;
+            counter-reset: trending;
+        }
+        .trending-list li {
+            counter-increment: trending;
+            display: grid;
+            grid-template-columns: 2rem minmax(0, 1fr);
+            align-items: start;
+            gap: 0.5rem;
+            padding: 0.6rem 0;
+            border-bottom: 1px solid var(--border-soft);
+        }
+        .trending-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+        .trending-list li::before {
+            content: counter(trending);
+            display: grid;
+            place-items: center;
+            width: 1.5rem;
+            height: 1.5rem;
+            border-radius: 50%;
+            color: #92400e;
+            background: rgba(245, 158, 11, 0.16);
+            font-size: 0.8rem;
+            font-weight: 700;
+            line-height: 1.6;
+            animation: trending-rank-pulse 2.2s ease-in-out infinite;
+        }
+        .trending-list li:nth-child(even)::before { animation-delay: 0.35s; }
+        @keyframes trending-rank-pulse {
+            0%, 100% {
+                color: #92400e;
+                background: rgba(245, 158, 11, 0.16);
+                box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+            }
+            50% {
+                color: #991b1b;
+                background: rgba(220, 38, 38, 0.14);
+                box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+            }
+        }
+        .trending-list a {
+            color: var(--dark-gray);
+            font-weight: 600;
+            line-height: 1.5;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+        .trending-list a:hover {
+            color: var(--accent-sky);
+            text-decoration: underline;
+        }
+        .ads-list { display: grid; gap: 1rem; }
+        .live-ad-card {
+            display: block;
+            overflow: hidden;
+            border: 2px solid #f59e0b;
+            border-radius: 10px;
+            color: inherit;
+            background: #fff;
+            text-decoration: none;
+            animation: ad-border-pulse 3s ease-in-out infinite;
+            transition: transform 0.2s;
+        }
+        .live-ad-card:hover { transform: translateY(-2px); }
+        .live-ad-card:focus-visible { outline: 3px solid var(--accent-sky); outline-offset: 3px; }
+        @keyframes ad-border-pulse {
+            0%, 100% {
+                border-color: #f59e0b;
+                box-shadow: 0 0 8px rgba(245, 158, 11, 0.2);
+            }
+            50% {
+                border-color: #dc2626;
+                box-shadow: 0 0 12px rgba(220, 38, 38, 0.28);
+            }
+        }
+        .live-ad-image {
+            display: block;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            object-fit: cover;
+            background: #f1f5f9;
+        }
+        .live-ad-copy { padding: 0.75rem; }
+        .live-ad-label {
+            margin-bottom: 0.4rem;
+            color: #92400e;
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+        }
+        .live-ad-title { margin-bottom: 0.35rem; color: var(--primary-blue); font-weight: 700; }
+        .live-ad-text { color: #475569; font-size: 0.9rem; }
+        .ad-link-warning { padding: 0.75rem; color: #b91c1c; font-size: 0.85rem; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .breaking-news-track,
+            .trending-unit h3,
+            .trending-list li::before,
+            .live-ad-card,
+            .live-updates-btn { animation: none; }
+            .live-ad-card:hover { transform: none; }
+        }
+
+        /* ================= FOOTER ================= */
+        footer {
+            background-color: var(--primary-blue);
+            color: white;
+            padding: 1.25rem 24px;
+            margin-top: 0;
+            flex-shrink: 0;
+        }
+        .footer-content {
+            width: 100%;
+            max-width: 100%;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1.5rem;
+        }
+        .footer-section h3 {
+            margin-bottom: 0.7rem;
+            font: 700 1.1rem/1.35 var(--font-heading);
+        }
+        .footer-section > p { margin-bottom: 0.6rem; color: #dbeafe; }
+        .footer-links { list-style: none; }
+        .footer-links li { margin-bottom: 0.3rem; }
+        
+        .footer-links a, .contact-info a { 
+            color: white; 
+            text-decoration: none; 
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: color 0.3s;
+        }
+        .footer-links a:hover, .contact-info a:hover { 
+            color: var(--accent-sky);
+            text-decoration: underline;
+        }
+
+        .contact-info p { margin-bottom: 0.5rem; display: flex; align-items: center; }
+        .contact-info i { width: 20px; text-align: center; }
+
+        .copyright {
+            text-align: center;
+            padding-top: 1rem;
+            margin-top: 1rem;
+            border-top: 1px solid rgba(255,255,255,0.2);
+            font-size: 0.9rem;
+        }
+
+        .category-title {
+            color: var(--primary-blue);
+            margin-bottom: 1rem;
+            padding: 0 0 0.5rem;
+            border-bottom: 1px solid var(--border-soft);
+            font: 700 1.3rem/1.4 var(--font-heading);
+        }
+
+        @media (max-width: 1040px) {
+            .nav-inner { flex-wrap: wrap; }
+            .nav-brand-group { order: 1; }
+            .header-actions { order: 2; margin-left: auto; }
+            .nav-menu {
+                order: 3;
+                flex-basis: 100%;
+                justify-content: center;
+            }
+        }
+
+        @media (max-width: 960px) {
+            .content-area {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .nav-inner { padding: 0.75rem 24px; gap: 0.75rem; }
+            .content-area { gap: 1rem; }
+            .main-content { padding: 1.25rem; }
+            .article { padding: 1.25rem; }
+            .featured-article .article-copy { padding: 1.25rem; }
+            .policy-content { padding: 1.5rem; }
+            .breaking-news { margin-bottom: 1rem; }
+            .footer-content {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 2rem;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .nav-brand-group { width: 100%; justify-content: center; }
+            .nav-brand {
+                text-align: center;
+            }
+            .header-actions {
+                width: 100%;
+                justify-content: center;
+                margin-left: 0;
+                flex-wrap: wrap;
+            }
+            .header-actions .btn { padding: 0.55rem 0.7rem; font-size: 0.82rem; }
+            .nav-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .nav-menu li { min-width: 0; }
+            .nav-link { justify-content: center; padding: 0.6rem 0.4rem; }
+            .content-area { width: 100%; gap: 0.85rem; }
+            .main-content { padding: 0.85rem; }
+            .article-grid { grid-template-columns: 1fr; gap: 0.85rem; }
+            .article { padding: 1rem; }
+            .featured-article .article-copy { padding: 1rem; }
+            .footer-content { grid-template-columns: 1fr; gap: 1rem; }
+            .topic-actions { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 420px) {
+            .breaking-news-inner {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.25rem;
+            }
+            .breaking-label { align-self: flex-start; min-height: 32px; }
+            .breaking-news-content { width: 100%; flex: none; padding: 0 0.25rem 0.25rem; }
+            .breaking-news-track { animation-duration: 30s; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Subscribe Modal -->
+    <div id="subscribeModal" class="modal">
+        <div class="modal-content">
+            <button class="close-btn">&times;</button>
+            <h2 class="form-title">Subscribe to The Sky Nation</h2>
+            <form id="subscribeForm">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="subscribeFirstName">First Name (as on ID)</label>
+                        <input type="text" id="subscribeFirstName" autocomplete="given-name" maxlength="80" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="subscribeOtherNames">Other Names (as on ID)</label>
+                        <input type="text" id="subscribeOtherNames" autocomplete="additional-name" maxlength="120" required>
+                    </div>
+                    <div class="form-group full-width">
+                        <label for="subscribeEmail">Verified Email Address</label>
+                        <input type="email" id="subscribeEmail" autocomplete="email" maxlength="254" required>
+                    </div>
+                </div>
+                <input type="hidden" id="subscribeName">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="subscribePhone">M-Pesa Phone Number</label>
+                        <input type="tel" id="subscribePhone" autocomplete="tel" inputmode="tel" placeholder="07XX XXX XXX or +254 7XX XXX XXX" maxlength="20" aria-describedby="subscribePhoneHelp" required>
+                        <small id="subscribePhoneHelp">Use a Kenyan mobile number starting with 07, 01, or +254.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="subscribePlan">Subscription Plan</label>
+                        <select id="subscribePlan" required>
+                            <option value="">Select a plan</option>
+                            <option value="weekly">Weekly — KES 199</option>
+                            <option value="monthly">Monthly — KES 599</option>
+                            <option value="yearly">Yearly — KES 2,999</option>
+                            <option value="premium">Premium yearly — KES 5,999</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Payment method</label>
+                    <div class="payment-methods">
+                        <label class="payment-method selected">
+                            <input type="radio" name="paymentMethod" value="mpesa" checked>
+                            <i class="fas fa-mobile-alt payment-icon"></i>
+                            <div>
+                                <span>M-Pesa</span>
+                            </div>
+                        </label>
+                        <label class="payment-method">
+                            <input type="radio" name="paymentMethod" value="paypal">
+                            <i class="fab fa-paypal payment-icon"></i>
+                            <div>
+                                <span>PayPal</span>
+                                <div class="paypal-details payment-details">
+                                    Send payment to <strong>naibeisamwel19@gmail.com</strong>.
+                                </div>
+                            </div>
+                        </label>
+                        <label class="payment-method">
+                            <input type="radio" name="paymentMethod" value="kcb">
+                            <i class="fas fa-university payment-icon"></i>
+                            <div>
+                                <span>KCB</span>
+                                <div class="kcb-details payment-details">
+                                    Account number: <strong>1295755612</strong>
+                                </div>
+                            </div>
+                        </label>
+                        <label class="payment-method">
+                            <input type="radio" name="paymentMethod" value="equity">
+                            <i class="fas fa-university payment-icon"></i>
+                            <div>
+                                <span>Equity Bank</span>
+                                <div class="equity-details payment-details">
+                                    Account number: <strong>12342</strong>
+                                </div>
+                            </div>
+                        </label>
+                        <label class="payment-method">
+                            <input type="radio" name="paymentMethod" value="family_bank">
+                            <i class="fas fa-university payment-icon"></i>
+                            <div>
+                                <span>Family Bank</span>
+                                <div class="family_bank-details payment-details">
+                                    Account number: <strong>23071</strong>
+                                </div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group" id="paymentReferenceGroup">
+                    <label for="paymentReference">Payment reference</label>
+                    <input type="text" id="paymentReference" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Enter M-Pesa transaction code" aria-describedby="paymentReferenceHelp" required>
+                    <small id="paymentReferenceHelp">Enter the transaction code from your M-Pesa confirmation message. The newsroom will verify it before activating your subscription.</small>
+                </div>
+                <p class="checkout-placeholder" id="subscriptionCheckoutNote">M-Pesa payments are confirmed by Paystack before your subscription is activated.</p>
+                <p class="data-status" id="subscriptionMessage" role="status" aria-live="polite"></p>
+                <button type="submit" class="form-submit">Subscribe Now</button>
+                <div class="form-footer">
+                    Already have an account? <a href="#" id="switchToLogin">Log in</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Login Modal -->
+    <div id="loginModal" class="modal">
+        <div class="modal-content">
+            <button class="close-btn">&times;</button>
+            <h2 class="form-title">Login to Your Account</h2>
+            <form id="loginForm">
+                <div class="form-grid">
+                    <div class="form-group" id="signupFirstNameGroup" hidden>
+                        <label for="signupFirstName">First Name (as on ID)</label>
+                        <input type="text" id="signupFirstName" autocomplete="given-name" maxlength="80">
+                    </div>
+                    <div class="form-group" id="signupOtherNamesGroup" hidden>
+                        <label for="signupOtherNames">Other Names (as on ID)</label>
+                        <input type="text" id="signupOtherNames" autocomplete="additional-name" maxlength="120">
+                    </div>
+                    <div class="form-group">
+                        <label for="loginEmail">Email Address</label>
+                        <input type="email" id="loginEmail" autocomplete="email" maxlength="254" required>
+                        <small>Use an email address you can access.</small>
+                    </div>
+                    <div class="form-group">
+                        <label for="loginPassword">Password</label>
+                        <input type="password" id="loginPassword" minlength="8" autocomplete="current-password" required>
+                        <small class="password-strength" id="passwordHelp" hidden>Use at least 8 characters with uppercase, lowercase, and a number.</small>
+                    </div>
+                    <div class="form-group full-width" id="signupConfirmPasswordGroup" hidden>
+                        <label for="signupConfirmPassword">Confirm Password</label>
+                        <input type="password" id="signupConfirmPassword" minlength="8" autocomplete="new-password">
+                    </div>
+                </div>
+                <div class="form-group" style="text-align: right;">
+                    <a href="#" class="forgot-password-link">Forgot password?</a>
+                </div>
+                <button type="submit" class="form-submit">Login</button>
+                <p class="data-status" id="loginMessage" role="status" aria-live="polite"></p>
+                <div class="form-footer">
+                    Don't have an account? <a href="#" id="switchToSubscribe">Create an account</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Forgot Password Modal -->
+    <div id="forgotPasswordModal" class="modal">
+        <div class="modal-content">
+            <button class="close-btn">&times;</button>
+            <h2 class="form-title">Reset Your Password</h2>
+            <p class="reset-instructions">Enter your email address and we'll send you a link to reset your password.</p>
+            <form id="forgotPasswordForm">
+                <div class="form-group">
+                    <label for="resetEmail">Email Address</label>
+                    <input type="email" id="resetEmail" required>
+                </div>
+                <button type="submit" class="form-submit" id="resetSubmitButton">Send Reset Link</button>
+                <p class="reset-status" id="resetSuccessMessage" role="status" aria-live="polite" hidden></p>
+                <div class="form-footer">
+                    Remember your password? <a href="#" id="backToLogin">Log in</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Post Topic Modal -->
+    <div id="postTopicModal" class="modal">
+        <div class="modal-content">
+            <button class="close-btn">&times;</button>
+            <h2 class="form-title">Post a New Topic</h2>
+            <p class="data-status">Sign in to submit a topic. Your account is linked securely to the submission.</p>
+            <form id="postTopicForm">
+                <div class="form-group">
+                    <label for="topicTitle">Title</label>
+                    <input type="text" id="topicTitle" maxlength="160" required>
+                </div>
+                <div class="form-group">
+                    <label for="topicContent">Topic details</label>
+                    <textarea id="topicContent" maxlength="5000" required></textarea>
+                </div>
+                <button type="submit" class="form-submit" id="submitTopicButton">Submit Topic</button>
+                <p class="data-status" id="topicMessage" role="status" aria-live="polite"></p>
+            </form>
+        </div>
+    </div>
+
+    <div id="storySubmissionModal" class="modal story-modal">
+        <div class="modal-content">
+            <button class="close-btn" type="button" aria-label="Close">&times;</button>
+            <h2 class="form-title">Submit a Story</h2>
+            <p class="submission-note">An active subscription is required. The first contribution includes a one-time KES 2,000 writer registration fee; each story costs KES 5,000. Payment references are manually verified before approval.</p>
+            <form id="storySubmissionForm">
+                <div class="form-group">
+                    <label for="storyFullName">Full name</label>
+                    <input id="storyFullName" maxlength="160" required>
+                </div>
+                <div class="form-group">
+                    <label for="storyEmail">Email</label>
+                    <input id="storyEmail" type="email" maxlength="254" required>
+                </div>
+                <div class="form-group">
+                    <label for="storyPhone">Phone</label>
+                    <input id="storyPhone" type="tel" maxlength="40" required>
+                </div>
+                <div class="form-group" id="registrationReferenceGroup">
+                    <label for="registrationPaymentReference">Writer registration payment reference — KES 2,000</label>
+                    <input id="registrationPaymentReference" maxlength="120" placeholder="Required for first registration">
+                    <small id="registrationFeeNote">First-time writer registration fee. Provide the M-Pesa reference for newsroom verification.</small>
+                </div>
+                <div class="form-group">
+                    <label for="storyPaymentReference">Story publication payment reference — KES 5,000</label>
+                    <input id="storyPaymentReference" maxlength="120" required>
+                </div>
+                <div class="form-group">
+                    <label for="storyHeadline">Story headline</label>
+                    <input id="storyHeadline" maxlength="240" required>
+                </div>
+                <div class="form-group">
+                    <label for="storyBody">Story</label>
+                    <textarea id="storyBody" maxlength="50000" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="verificationDocument">Official verification document</label>
+                    <input id="verificationDocument" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+                    <small>PDF, JPG, or PNG, up to 8 MB. Stored privately and visible only to you and newsroom admins.</small>
+                </div>
+                <p class="data-status" id="storySubmissionMessage" role="status" aria-live="polite"></p>
+                <button type="submit" class="form-submit" id="submitStoryButton">Submit for review</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- About Us Modal -->
+    <div id="aboutModal" class="policy-modal">
+        <div class="policy-content">
+            <button class="policy-close">&times;</button>
+            <h2 style="color:var(--primary-blue);margin-bottom:1rem;">About The Sky Nation</h2>
+            <p><strong>Your Trusted Source for News and Insight</strong></p>
+            <p>The Sky Nation is a dynamic digital news platform committed to delivering accurate, timely, and engaging content to our global audience.</p>
+            <h2 style="color:var(--primary-blue);margin:1.5rem 0 0.75rem;">Our Mission</h2>
+            <ul style="padding-left:1.25rem;">
+                <li><strong>Unbiased Reporting:</strong> Highest standards of journalistic integrity.</li>
+                <li><strong>In-Depth Analysis:</strong> Insightful commentary and investigative pieces.</li>
+                <li><strong>Community Engagement:</strong> Amplifying diverse voices.</li>
+            </ul>
+            <h2 style="color:var(--primary-blue);margin:1.5rem 0 0.75rem;">Our Vision</h2>
+            <p>To be the leading digital news destination, empowering readers with knowledge that informs decisions, sparks dialogue, and drives progress.</p>
+        </div>
+    </div>
+
+    <!-- Privacy Modal -->
+    <div id="privacyModal" class="policy-modal">
+        <div class="policy-content">
+            <button class="policy-close">&times;</button>
+            <h2 style="color:var(--primary-blue);margin-bottom:1rem;">Privacy Policy</h2>
+            <p>At The Sky Nation, we value your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your data when you visit our website.</p>
+            <h3 style="margin-top:1rem;">1. Information We Collect</h3>
+            <ul style="padding-left:1.25rem;">
+                <li><strong>Personal:</strong> Name, email, contact number, payment details.</li>
+                <li><strong>Non-personal:</strong> Browser/device info, IP address, cookies.</li>
+                <li><strong>User content:</strong> Comments or messages you submit.</li>
+            </ul>
+            <h3 style="margin-top:1rem;">2. How We Use Your Information</h3>
+            <ul style="padding-left:1.25rem;">
+                <li>Deliver personalized news and updates.</li>
+                <li>Improve website functionality and content.</li>
+                <li>Respond to inquiries and provide support.</li>
+                <li>Prevent fraud or misuse.</li>
+            </ul>
+            <h3 style="margin-top:1rem;">3. Contact Us</h3>
+            <p>📧 privacy@theskynation.com</p>
+        </div>
+    </div>
+
+    <!-- Terms Modal -->
+    <div id="termsModal" class="policy-modal">
+        <div class="policy-content">
+            <button class="policy-close">&times;</button>
+            <h2 style="color:var(--primary-blue);margin-bottom:1rem;">Terms and Conditions</h2>
+            <p><strong>Last Updated: June 16, 2024</strong></p>
+            <p>Welcome to The Sky Nation! These Terms govern your use of our website and services.</p>
+            <h3 style="margin-top:1rem;">1. Acceptance of Terms</h3>
+            <p>You confirm you are at least 18 (or have parental consent) and accept our Privacy Policy.</p>
+            <h3 style="margin-top:1rem;">2. User Responsibilities</h3>
+            <ul style="padding-left:1.25rem;">
+                <li>Use the site only for lawful purposes.</li>
+                <li>No hacking, spamming, or malware.</li>
+                <li>No impersonation or false information.</li>
+                <li>Respect intellectual property rights.</li>
+            </ul>
+            <h3 style="margin-top:1rem;">3. Contact</h3>
+            <p>📧 legal@theskynation.com</p>
+        </div>
+    </div>
+
+    <!-- ================= HEADER ================= -->
+    <header id="top">
+        <nav class="main-nav" aria-label="Primary navigation">
+            <div class="nav-inner">
+                <div class="nav-brand-group">
+                    <h1 class="nav-brand"><a href="#top" aria-label="The Sky Nation home">THE SKY <span>NATION</span></a></h1>
+                    <div class="live-dropdown">
+                        <a href="#latestArticles" class="live-updates-btn" id="liveUpdatesBtn" aria-label="Show live and breaking stories or open live social links">● LIVE</a>
+                        <div class="live-menu" aria-label="Live social links">
+                            <a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">
+                                <i class="fab fa-facebook" aria-hidden="true"></i> Facebook
+                            </a>
+                            <a href="https://www.youtube.com/@skynationtv-z4t" target="_blank" rel="noopener noreferrer">
+                                <i class="fab fa-youtube" aria-hidden="true"></i> YouTube
+                            </a>
+                            <a href="https://x.com/theskynews01" target="_blank" rel="noopener noreferrer">
+                                <i class="fab fa-twitter" aria-hidden="true"></i> Twitter / X
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <ul class="nav-menu">
+                    <li><a href="#top" class="nav-link active" data-category="home">Home</a></li>
+                    <li><a href="#latestArticles" class="nav-link" data-category="news">News</a></li>
+                    <li><a href="#" class="nav-link" data-category="politics">Politics</a></li>
+                    <li><a href="#" class="nav-link" data-category="business">Business</a></li>
+                    <li><a href="#" class="nav-link" data-category="sports">Sports</a></li>
+                    <li><a href="#" class="nav-link" data-category="opinion">Opinion</a></li>
+                </ul>
+                <div class="header-actions">
+                    <a href="#" id="subscribeBtn" class="btn btn-subscribe">Subscribe</a>
+                    <a href="#" id="signUpBtn" class="btn btn-signup">Sign up</a>
+                    <a href="#" id="loginBtn" class="btn btn-login">Login</a>
+                    <a href="./admin.html" id="adminDashboardBtn" class="btn btn-login" aria-label="Open editorial dashboard" hidden>Admin</a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Breaking News Ticker -->
+    <div class="breaking-news" id="breakingNews" role="region" aria-label="Breaking news" hidden>
+        <div class="breaking-news-inner">
+            <span class="breaking-label">Breaking News</span>
+            <div class="breaking-news-content" id="breakingNewsContent">
+                <div class="breaking-news-track" id="breakingNewsTrack">
+                    <div class="breaking-news-group">
+                        <a id="breakingNewsLink" href="article.html"></a>
+                    </div>
+                    <div class="breaking-news-group" aria-hidden="true">
+                        <span id="breakingNewsCopy"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main news layout -->
+    <p class="data-status" id="homepageStatus" role="status" aria-live="polite">Loading the latest articles…</p>
+    <div class="content-area">
+        <main class="main-content" id="latestArticles">
+            <h2 class="category-title" id="currentCategory">Latest Articles</h2>
+            <div class="article-grid" id="articleContainer">
+                <p class="data-status">Loading the latest articles…</p>
+            </div>
+        </main>
+
+        <aside class="sidebar">
+            <section class="ad-unit trending-unit" aria-label="Trending articles">
+                <h3>Trending Now</h3>
+                <ol class="trending-list" id="trendingList" aria-live="polite">
+                    <li class="data-status">Loading trending stories…</li>
+                </ol>
+            </section>
+            <section class="ad-unit">
+                <h3>Top News</h3>
+                <ul class="topic-items" id="topicItems" aria-live="polite">
+                    <li class="data-status">Loading reader topics…</li>
+                </ul>
+                <div class="topic-actions">
+                    <a href="#" id="postTopicBtn" class="btn">Post a topic</a>
+                    <a href="#" id="submitStoryBtn" class="btn">Submit a story</a>
+                </div>
+            </section>
+            <section class="ad-unit" aria-label="Advertisements">
+                <h3>Advertisement</h3>
+                <div class="ads-list" id="adsList" aria-live="polite">
+                    <p class="data-status">Loading advertisements…</p>
+                </div>
+            </section>
+        </aside>
+    </div>
+
+    <!-- Footer with Clickable Links pointing to your exact URLs -->
+    <footer>
+        <div class="footer-content">
+            <div class="footer-section">
+                <h3>About The Sky Nation</h3>
+                <p>The Sky Nation brings readers clear, timely reporting and context on the stories shaping Kenya and the wider region.</p>
+                <ul class="footer-links">
+                    <li><a href="#" id="aboutLink">About Us</a></li>
+                </ul>
+            </div>
+
+            <div class="footer-section">
+                <h3>Quick Links</h3>
+                <ul class="footer-links">
+                    <li><a href="#top">Home</a></li>
+                    <li><a href="#latestArticles">Latest News</a></li>
+                    <li><a href="#" id="privacyLink">Privacy Policy</a></li>
+                    <li><a href="#" id="termsLink">Terms and Conditions</a></li>
+                </ul>
+            </div>
+            
+            <div class="footer-section">
+                <h3>Contact Us</h3>
+                <div class="contact-info">
+                    <p><a href="tel:+254707668915"><i class="fas fa-phone"></i> +254 707 668 915</a></p>
+                    <p><a href="mailto:newsroom@theskynation.co.ke"><i class="fas fa-envelope"></i> newsroom@theskynation.co.ke</a></p>
+                    <p><i class="fas fa-map-marker-alt"></i> Naivasha–Nakuru Highway, Nakuru County, Kenya</p>
+                </div>
+                <ul class="footer-links">
+                    <li><a href="https://www.facebook.com/" target="_blank" rel="noopener"><i class="fab fa-facebook"></i> Facebook</a></li>
+                    <li><a href="https://x.com/theskynews01" target="_blank" rel="noopener"><i class="fab fa-twitter"></i> Twitter (X)</a></li>
+                    <li><a href="https://www.youtube.com/@skynationtv-z4t" target="_blank" rel="noopener"><i class="fab fa-youtube"></i> YouTube</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="copyright">
+            <p>© <span id="year">2026</span> The Sky Nation. All rights reserved.</p>
+        </div>
+    </footer>
+</body>
+</html>

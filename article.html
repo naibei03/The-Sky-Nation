@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Article | The Sky Nation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --navy: #0b3b8c;
+            --sky: #0284c7;
+            --text: #0f172a;
+            --muted: #475569;
+            --border: #e2e8f0;
+            --paper: #fff;
+            --background: #f8fafc;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: var(--background);
+            color: var(--text);
+            font: 16px/1.65 Inter, sans-serif;
+        }
+        a { color: inherit; }
+        .site-header { background: var(--navy); color: #fff; }
+        .header-inner, .page-layout, .footer-inner {
+            width: 94%;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .header-inner {
+            min-height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+        .brand {
+            color: #fff;
+            font: 700 1.2rem/1.2 Merriweather, Georgia, serif;
+            letter-spacing: 0.04em;
+            text-decoration: none;
+        }
+        .brand span { color: #7dd3fc; }
+        .back-link { color: #dbeafe; font-weight: 600; text-decoration: none; }
+        .back-link:hover { color: #fff; text-decoration: underline; }
+        .page-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
+            align-items: start;
+            gap: 2rem;
+            margin-top: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .story, .side-box, .related-card {
+            background: var(--paper);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        }
+        .story { overflow: hidden; }
+        .story-image {
+            display: grid;
+            place-items: center;
+            width: 100%;
+            aspect-ratio: 21 / 9;
+            max-height: 420px;
+            overflow: hidden;
+            background: #dbeafe;
+        }
+        .story-image img { width: 100%; height: 100%; object-fit: cover; }
+        .story-image .image-placeholder { color: var(--muted); font-weight: 600; }
+        .story-body { padding: clamp(1.25rem, 3vw, 2.5rem); }
+        .category {
+            display: inline-block;
+            margin-bottom: 0.75rem;
+            padding: 0.25rem 0.65rem;
+            border-radius: 999px;
+            background: #e0f2fe;
+            color: var(--navy);
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        h1, h2, h3 { font-family: Merriweather, Georgia, serif; }
+        h1 { margin: 0 0 0.75rem; font-size: clamp(1.7rem, 3vw, 2.5rem); line-height: 1.3; }
+        .meta, .view-count { color: var(--muted); font-size: 0.9rem; }
+        .story-content { max-width: 75ch; margin-top: 1.5rem; }
+        .story-content p { margin: 0 0 1.1rem; line-height: 1.8; }
+        .data-status { color: var(--muted); font-size: 0.95rem; }
+        .data-status[data-state="error"] { color: #b91c1c; }
+        .reader-gate {
+            padding: 1.5rem;
+            border: 1px solid #bfdbfe;
+            border-radius: 10px;
+            background: #eff6ff;
+        }
+        .reader-gate h1 { margin: 0 0 0.75rem; color: var(--navy); }
+        .reader-gate p { margin: 0 0 1rem; }
+        .reader-gate a {
+            display: inline-block;
+            padding: 0.65rem 1rem;
+            margin: 0 0.4rem 0.4rem 0;
+            border-radius: 6px;
+            background: var(--sky);
+            color: #fff;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        [hidden] { display: none !important; }
+        .side-box { padding: 1.25rem; margin-bottom: 1.25rem; }
+        .side-box h2 { margin: 0 0 0.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); color: var(--navy); font-size: 1.1rem; }
+        .trending-list { margin: 0; padding-left: 1.5rem; }
+        .trending-list li { padding: 0.65rem 0; border-bottom: 1px solid var(--border); }
+        .trending-list li:last-child { border-bottom: 0; }
+        .trending-list a { font-weight: 600; text-decoration: none; }
+        .trending-list a:hover { color: var(--sky); text-decoration: underline; }
+        .related-section { margin-top: 1.5rem; }
+        .related-section h2 { color: var(--navy); }
+        .related-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+        .related-card { padding: 1rem; }
+        .related-card h3 { margin: 0 0 0.4rem; font-size: 1rem; line-height: 1.4; }
+        .related-card p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+        .related-card a { color: var(--navy); text-decoration: none; }
+        .related-card a:hover { color: var(--sky); }
+        footer { padding: 1.25rem 0; background: #072760; color: #e2e8f0; }
+        .footer-inner { font-size: 0.9rem; }
+        @media (max-width: 960px) {
+            .page-layout { grid-template-columns: 1fr; }
+            .story-image { max-height: 360px; }
+        }
+        @media (max-width: 560px) {
+            .header-inner { min-height: 58px; }
+            .page-layout { gap: 1rem; }
+            .related-grid { grid-template-columns: 1fr; }
+            .story-image { aspect-ratio: 16 / 9; }
+        }
+    </style>
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+    <script defer src="./supabase-client.js"></script>
+    <script defer src="./article.js"></script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="header-inner">
+            <a class="brand" href="index.html">THE SKY <span>NATION</span></a>
+            <a class="back-link" href="index.html">← Latest news</a>
+        </div>
+    </header>
+    <main class="page-layout">
+        <div>
+            <p class="data-status" id="articleStatus" role="status" aria-live="polite">Loading article…</p>
+            <section class="reader-gate" id="readerGate" hidden>
+                <h1>Subscriber access required</h1>
+                <p>Sign up or log in with a confirmed email, then choose a plan. Full access begins after the newsroom verifies your payment.</p>
+                <a href="index.html?signup=1">Sign up</a>
+                <a href="index.html?login=1">Log in</a>
+                <a href="index.html?subscribe=1">View plans</a>
+            </section>
+            <article class="story" id="story" hidden>
+                <figure class="story-image" id="storyImage"></figure>
+                <div class="story-body">
+                    <span class="category" id="storyCategory"></span>
+                    <h1 id="storyTitle"></h1>
+                    <p class="meta" id="storyMeta"></p>
+                    <p class="view-count" id="viewCount"></p>
+                    <div class="story-content" id="storyContent"></div>
+                </div>
+            </article>
+            <section class="related-section" id="relatedSection" hidden>
+                <h2>More from this section</h2>
+                <div class="related-grid" id="relatedStories"></div>
+            </section>
+        </div>
+        <aside>
+            <section class="side-box">
+                <h2>Trending Now</h2>
+                <ol class="trending-list" id="trendingList">
+                    <li class="data-status">Loading trending stories…</li>
+                </ol>
+            </section>
+        </aside>
+    </main>
+    <footer><div class="footer-inner">© <span id="year"></span> The Sky Nation</div></footer>
+</body>
+</html>
