@@ -47,6 +47,39 @@
         .brand span { color: #7dd3fc; }
         .back-link { color: #dbeafe; font-weight: 600; text-decoration: none; }
         .back-link:hover { color: #fff; text-decoration: underline; }
+        .header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.65rem; }
+        .account-status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            max-width: 100%;
+            padding: 0.4rem 0.7rem;
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            border-radius: 999px;
+            color: #fff;
+            background: rgba(255, 255, 255, 0.1);
+            font-size: 0.78rem;
+            font-weight: 700;
+            line-height: 1.25;
+        }
+        .account-status-badge[data-state="active"] { border-color: #86efac; color: #14532d; background: #dcfce7; }
+        .account-status-badge[data-state="free"] { border-color: #7dd3fc; color: #e0f2fe; background: rgba(2, 132, 199, 0.28); }
+        .account-status-badge[data-state="error"] { border-color: #fca5a5; color: #fee2e2; }
+        .account-status-verified { color: #15803d; font-weight: 900; }
+        .plan-action {
+            padding: 0.45rem 0.7rem;
+            border: 1px solid #fbbf24;
+            border-radius: 6px;
+            color: #fef3c7;
+            background: rgba(146, 64, 14, 0.35);
+            font-size: 0.82rem;
+            font-weight: 700;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .plan-action:hover { background: rgba(146, 64, 14, 0.6); }
+        .plan-action[data-plan-state="active"] { border-color: #86efac; color: #dcfce7; background: rgba(22, 101, 52, 0.45); }
+        .plan-action[data-plan-state="active"]:hover { background: rgba(22, 101, 52, 0.7); }
         .page-layout {
             display: grid;
             grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr);
@@ -134,7 +167,8 @@
             .story-image { max-height: 360px; }
         }
         @media (max-width: 560px) {
-            .header-inner { min-height: 58px; }
+            .header-inner { min-height: 58px; flex-wrap: wrap; padding: 0.6rem 0; }
+            .header-actions { flex-wrap: wrap; justify-content: center; }
             .page-layout { gap: 1rem; }
             .related-grid { grid-template-columns: 1fr; }
             .story-image { aspect-ratio: 16 / 9; }
@@ -148,7 +182,14 @@
     <header class="site-header">
         <div class="header-inner">
             <a class="brand" href="index.html">THE SKY <span>NATION</span></a>
-            <a class="back-link" href="index.html">← Latest news</a>
+            <div class="header-actions">
+                <span class="account-status-badge" id="accountStatusBadge" role="status" aria-live="polite" hidden>
+                    <span id="accountStatusText"></span>
+                    <span class="account-status-verified" id="accountStatusVerified" aria-label="Verified active subscription" hidden>✓</span>
+                </span>
+                <a class="plan-action" id="articlePlanAction" href="index.html?subscribe=1">View Plans</a>
+                <a class="back-link" href="index.html">← Latest news</a>
+            </div>
         </div>
     </header>
     <main class="page-layout">

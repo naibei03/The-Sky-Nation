@@ -8,6 +8,84 @@
     const readerGate = $('#readerGate');
     const relatedSection = $('#relatedSection');
     const trendingList = $('#trendingList');
+    const accountStatusBadge = $('#accountStatusBadge');
+    const accountStatusText = $('#accountStatusText');
+    const accountStatusVerified = $('#accountStatusVerified');
+    const planAction = $('#articlePlanAction');
+    let currentUser = null;
+    let accountStatusRequestId = 0;
+
+    const accountDisplayName = (user) => {
+        const metadata = user && user.user_metadata ? user.user_metadata : {};
+        const fullName = String(metadata.full_name || metadata.name || '').trim();
+        return fullName || String(user && user.email || '').split('@')[0] || 'Reader';
+    };
+
+    const subscriptionPlanLabel = (plan) => ({
+        weekly: 'Weekly',
+        monthly: 'Monthly',
+        yearly: 'Yearly',
+        premium: 'Premium'
+    }[String(plan || '').toLowerCase()] || 'Paid');
+
+    const updateAccountStatusBadge = async (user) => {
+        const requestId = ++accountStatusRequestId;
+        if (!accountStatusBadge || !accountStatusText || !planAction) return;
+        if (!user) {
+            accountStatusBadge.hidden = true;
+            accountStatusBadge.dataset.state = '';
+            accountStatusText.textContent = '';
+            if (accountStatusVerified) accountStatusVerified.hidden = true;
+            planAction.textContent = 'View Plans';
+            planAction.dataset.planState = 'default';
+            return;
+        }
+
+        const displayName = accountDisplayName(user);
+        accountStatusBadge.hidden = false;
+        accountStatusBadge.dataset.state = 'loading';
+        accountStatusText.textContent = `${displayName} • Checking plan…`;
+        if (accountStatusVerified) accountStatusVerified.hidden = true;
+        planAction.textContent = 'View Plans';
+        planAction.dataset.planState = 'loading';
+
+        try {
+            const now = new Date().toISOString();
+            const { data, error } = await client
+                .from('subscriptions')
+                .select('plan,ends_at')
+                .eq('user_id', user.id)
+                .eq('status', 'active')
+                .lte('starts_at', now)
+                .gt('ends_at', now)
+                .order('ends_at', { ascending: false })
+                .limit(1)
+                .maybeSingle();
+            if (error) throw error;
+            if (requestId !== accountStatusRequestId || !currentUser || currentUser.id !== user.id) return;
+
+            if (data) {
+                accountStatusBadge.dataset.state = 'active';
+                accountStatusText.textContent = `${displayName} • ${subscriptionPlanLabel(data.plan)} Subscriber`;
+                if (accountStatusVerified) accountStatusVerified.hidden = false;
+                planAction.textContent = 'Active Plan';
+                planAction.dataset.planState = 'active';
+            } else {
+                accountStatusBadge.dataset.state = 'free';
+                accountStatusText.textContent = `${displayName} • Free Reader`;
+                planAction.textContent = 'Upgrade Plan';
+                planAction.dataset.planState = 'upgrade';
+            }
+        } catch (error) {
+            if (requestId !== accountStatusRequestId) return;
+            accountStatusBadge.dataset.state = 'error';
+            accountStatusText.textContent = `${displayName} • Status unavailable`;
+            planAction.dataset.planState = 'loading';
+            console.error('Checking article-page subscription status failed:', error);
+        }
+    };
+
+    const refreshAccountStatus = () => updateAccountStatusBadge(currentUser);
 
     const setStatus = (message, isError) => {
         status.textContent = message;
@@ -196,6 +274,21 @@
     if (!client) {
         setStatus('Supabase could not be initialized. Check the SDK and client configuration scripts.', true);
     } else {
+        client.auth.getUser().then(({ data, error }) => {
+            if (error) throw error;
+            currentUser = data.user || null;
+            return updateAccountStatusBadge(currentUser);
+        }).catch((error) => {
+            console.error('Restoring article-page account status failed:', error);
+        });
+        client.auth.onAuthStateChange((_event, session) => {
+            currentUser = session && session.user ? session.user : null;
+            updateAccountStatusBadge(currentUser);
+        });
+        window.addEventListener('focus', refreshAccountStatus);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) refreshAccountStatus();
+        });
         loadArticle().catch((error) => {
             setStatus(errorMessage(error), true);
             console.error('Loading article failed:', error);

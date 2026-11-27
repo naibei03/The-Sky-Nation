@@ -46,7 +46,32 @@
         }
 
         .header-actions { display: flex; align-items: center; gap: 0.5rem; }
-
+        .account-status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            max-width: 100%;
+            padding: 0.45rem 0.7rem;
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            border-radius: 999px;
+            color: #fff;
+            background: rgba(255, 255, 255, 0.1);
+            font-size: 0.78rem;
+            font-weight: 700;
+            line-height: 1.25;
+        }
+        .account-status-badge[data-state="active"] {
+            border-color: #86efac;
+            color: #14532d;
+            background: #dcfce7;
+        }
+        .account-status-badge[data-state="free"] {
+            border-color: #7dd3fc;
+            color: #e0f2fe;
+            background: rgba(2, 132, 199, 0.28);
+        }
+        .account-status-badge[data-state="error"] { border-color: #fca5a5; color: #fee2e2; }
+        .account-status-verified { color: #15803d; font-weight: 900; }
         .btn {
             padding: 0.6rem 1rem;
             border-radius: 6px;
@@ -69,6 +94,17 @@
         .btn-subscribe:hover,
         .btn-login:hover,
         .btn-signup:hover { background: rgba(255, 255, 255, 0.12); }
+        .btn-subscribe[data-plan-state="upgrade"] {
+            border-color: #fbbf24;
+            color: #fef3c7;
+            background: rgba(146, 64, 14, 0.35);
+        }
+        .btn-subscribe[data-plan-state="upgrade"]:hover { background: rgba(146, 64, 14, 0.6); }
+        .btn-subscribe[data-plan-state="active"] {
+            border-color: #86efac;
+            color: #dcfce7;
+            background: rgba(22, 101, 52, 0.45);
+        }
         .header-actions .btn[hidden] { display: none; }
 
         .btn-post {
@@ -1235,6 +1271,10 @@
                     <li><a href="#" class="nav-link" data-category="opinion">Opinion</a></li>
                 </ul>
                 <div class="header-actions">
+                    <span class="account-status-badge" id="accountStatusBadge" role="status" aria-live="polite" hidden>
+                        <span id="accountStatusText"></span>
+                        <span class="account-status-verified" id="accountStatusVerified" aria-label="Verified active subscription" hidden>✓</span>
+                    </span>
                     <a href="#" id="subscribeBtn" class="btn btn-subscribe">Subscribe</a>
                     <a href="#" id="signUpBtn" class="btn btn-signup">Sign up</a>
                     <a href="#" id="loginBtn" class="btn btn-login">Login</a>

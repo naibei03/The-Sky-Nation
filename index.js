@@ -15,6 +15,10 @@
     const currentCategory = $('#currentCategory');
     const loginButton = $('#loginBtn');
     const signUpButton = $('#signUpBtn');
+    const accountStatusBadge = $('#accountStatusBadge');
+    const accountStatusText = $('#accountStatusText');
+    const accountStatusVerified = $('#accountStatusVerified');
+    const subscribeButton = $('#subscribeBtn');
     const adminDashboardButton = $('#adminDashboardBtn');
     const loginMessage = $('#loginMessage');
     const topicMessage = $('#topicMessage');
@@ -44,6 +48,7 @@
     let adminAccessRequest = 0;
     let storyRefreshInProgress = false;
     let registrationFeeDue = true;
+    let accountStatusRequestId = 0;
 
     const makeElement = (tag, text, className) => {
         const element = document.createElement(tag);
@@ -86,6 +91,79 @@
         loginButton.textContent = user ? 'Sign out' : 'Login';
         loginButton.setAttribute('aria-label', user ? 'Sign out of your account' : 'Log in to your account');
         if (signUpButton) signUpButton.hidden = Boolean(user);
+    };
+
+    const accountDisplayName = (user) => {
+        const metadata = user && user.user_metadata ? user.user_metadata : {};
+        const fullName = String(metadata.full_name || metadata.name || '').trim();
+        return fullName || String(user && user.email || '').split('@')[0] || 'Reader';
+    };
+
+    const subscriptionPlanLabel = (plan) => ({
+        weekly: 'Weekly',
+        monthly: 'Monthly',
+        yearly: 'Yearly',
+        premium: 'Premium'
+    }[String(plan || '').toLowerCase()] || 'Paid');
+
+    const setSubscribeButtonState = (label, state) => {
+        if (!subscribeButton) return;
+        subscribeButton.textContent = label;
+        subscribeButton.dataset.planState = state;
+        subscribeButton.setAttribute('aria-label', label === 'Active Plan' ? 'Your subscription is active' : `${label} subscription`);
+    };
+
+    const updateAccountStatusBadge = async (user) => {
+        const requestId = ++accountStatusRequestId;
+        if (!accountStatusBadge || !accountStatusText) return;
+        if (!user) {
+            accountStatusBadge.hidden = true;
+            accountStatusBadge.dataset.state = '';
+            accountStatusText.textContent = '';
+            if (accountStatusVerified) accountStatusVerified.hidden = true;
+            setSubscribeButtonState('Subscribe', 'default');
+            return;
+        }
+
+        const displayName = accountDisplayName(user);
+        accountStatusBadge.hidden = false;
+        accountStatusBadge.dataset.state = 'loading';
+        accountStatusText.textContent = `${displayName} • Checking plan…`;
+        if (accountStatusVerified) accountStatusVerified.hidden = true;
+        setSubscribeButtonState('View Plans', 'loading');
+
+        try {
+            const now = new Date().toISOString();
+            const { data, error } = await client
+                .from('subscriptions')
+                .select('plan,ends_at')
+                .eq('user_id', user.id)
+                .eq('status', 'active')
+                .lte('starts_at', now)
+                .gt('ends_at', now)
+                .order('ends_at', { ascending: false })
+                .limit(1)
+                .maybeSingle();
+            if (error) throw error;
+            if (requestId !== accountStatusRequestId || !activeUser || activeUser.id !== user.id) return;
+
+            if (data) {
+                accountStatusBadge.dataset.state = 'active';
+                accountStatusText.textContent = `${displayName} • ${subscriptionPlanLabel(data.plan)} Subscriber`;
+                if (accountStatusVerified) accountStatusVerified.hidden = false;
+                setSubscribeButtonState('Active Plan', 'active');
+            } else {
+                accountStatusBadge.dataset.state = 'free';
+                accountStatusText.textContent = `${displayName} • Free Reader`;
+                setSubscribeButtonState('Upgrade Plan', 'upgrade');
+            }
+        } catch (error) {
+            if (requestId !== accountStatusRequestId) return;
+            accountStatusBadge.dataset.state = 'error';
+            accountStatusText.textContent = `${displayName} • Status unavailable`;
+            setSubscribeButtonState('View Plans', 'loading');
+            console.error('Checking account subscription status failed:', error);
+        }
     };
 
     const updateAdminDashboardButton = async (user) => {
@@ -472,6 +550,7 @@
     const openStorySubmission = async (user) => {
         activeUser = user;
         setLoginButton(user);
+        updateAccountStatusBadge(user);
         if (!await hasActiveSubscription(user.id)) {
             pendingStory = true;
             closeAllModals();
@@ -569,6 +648,7 @@
                 if (error) throw error;
                 activeUser = null;
                 setLoginButton(null);
+                updateAccountStatusBadge(null);
                 showInlineMessage(loginMessage, 'You have been signed out.', false);
             } catch (error) {
                 showInlineMessage(loginMessage, `Sign out failed: ${errorMessage(error)}`, true);
@@ -645,6 +725,7 @@
                 activeUser = result.data.user;
                 setLoginButton(activeUser);
                 setSubscriptionIdentity(activeUser);
+                updateAccountStatusBadge(activeUser);
                 showInlineMessage(loginMessage, '', false);
                 $('#loginForm').reset();
                 closeAllModals();
@@ -765,6 +846,7 @@
                 }
                 activeUser = user;
                 setLoginButton(user);
+                updateAccountStatusBadge(user);
                 if (await hasActiveSubscription(user.id)) {
                     showInlineMessage(subscriptionMessage, 'Your account already has an active subscription.', false);
                     return;
@@ -830,9 +912,10 @@
                         if (statusError) throw statusError;
                         if (!currentPayment) throw new Error('The payment status could not be found.');
                         if (currentPayment.status === 'success') {
+                            await updateAccountStatusBadge(user);
                             showInlineMessage(
                                 subscriptionMessage,
-                                'Payment confirmed. Your subscription is active. Reload to access subscriber content.',
+                                'Payment confirmed. Your subscription is active.',
                                 false
                             );
                             return;
@@ -1166,6 +1249,7 @@
             getCurrentUser().then((user) => {
                 activeUser = user;
                 setLoginButton(activeUser);
+                updateAccountStatusBadge(activeUser);
                 updateAdminDashboardButton(activeUser).catch((error) => {
                     console.error('Checking editorial access failed:', error);
                 });
@@ -1176,6 +1260,7 @@
                 activeUser = session && session.user ? session.user : null;
                 setLoginButton(activeUser);
                 setSubscriptionIdentity(activeUser);
+                updateAccountStatusBadge(activeUser);
                 updateAdminDashboardButton(activeUser).catch((error) => {
                     console.error('Checking editorial access failed:', error);
                 });
@@ -1196,6 +1281,7 @@
                     activeUser = user;
                     setLoginButton(user);
                     setSubscriptionIdentity(user);
+                    updateAccountStatusBadge(user);
                     pendingSubscribe = false;
                     openModal(modals.subscribe);
                 } else {
