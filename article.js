@@ -31,10 +31,12 @@
     };
 
     const subscriptionPlanLabel = (plan) => ({
+        daily: '1 Day',
         weekly: 'Weekly',
         monthly: 'Monthly',
+        quarterly: '3 Months',
         yearly: 'Yearly',
-        premium: 'Premium'
+        premium: 'Premium Articles'
     }[String(plan || '').toLowerCase()] || 'Paid');
 
     const updateAccountStatusBadge = async (user) => {

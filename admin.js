@@ -281,7 +281,16 @@
         items.forEach((subscription) => {
             const item = document.createElement('li');
             const details = document.createElement('div');
-            details.append(makeElement('h3', `${subscription.full_name} · ${subscription.plan} · KES ${Number(subscription.amount_kes).toLocaleString('en-KE')}`));
+            const planLabels = {
+                daily: '1 Day',
+                weekly: 'Weekly',
+                monthly: 'Monthly',
+                quarterly: '3 Months',
+                yearly: 'Yearly',
+                premium: 'Premium Articles'
+            };
+            const planLabel = planLabels[subscription.plan] || subscription.plan;
+            details.append(makeElement('h3', `${subscription.full_name} · ${planLabel} · Ksh ${Number(subscription.amount_kes).toLocaleString('en-KE')}`));
             details.append(makeElement('p', `${subscription.email} · ${subscription.phone} · ${subscription.status}`));
             details.append(makeElement('p', `Payment reference: ${subscription.payment_reference || 'not supplied'}`));
             details.append(makeElement('p', `Requested ${formatDate(subscription.created_at)}`));
@@ -836,9 +845,16 @@
 
     const subscriptionExpiry = (plan, start) => {
         const end = new Date(start);
-        if (plan === 'weekly') end.setUTCDate(end.getUTCDate() + 7);
-        else if (plan === 'monthly') end.setUTCMonth(end.getUTCMonth() + 1);
-        else end.setUTCFullYear(end.getUTCFullYear() + 1);
+        const durationDays = {
+            daily: 1,
+            weekly: 7,
+            monthly: 30,
+            quarterly: 90,
+            yearly: 365,
+            premium: 365
+        }[plan];
+        if (!durationDays) throw new Error('Subscription plan duration is invalid.');
+        end.setUTCDate(end.getUTCDate() + durationDays);
         return end.toISOString();
     };
 

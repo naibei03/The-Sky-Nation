@@ -75,10 +75,12 @@
     };
 
     const subscriptionPlans = {
-        weekly: { amount: 199, duration: 'week', label: 'Weekly' },
-        monthly: { amount: 599, duration: 'month', label: 'Monthly' },
-        yearly: { amount: 2999, duration: 'year', label: 'Yearly' },
-        premium: { amount: 5999, duration: 'year', label: 'Premium yearly' }
+        daily: { amount: 19, durationDays: 1, label: '1 Day' },
+        weekly: { amount: 49, durationDays: 7, label: 'Weekly' },
+        monthly: { amount: 99, durationDays: 30, label: 'Monthly' },
+        quarterly: { amount: 199, durationDays: 90, label: '3 Months' },
+        yearly: { amount: 299, durationDays: 365, label: 'Yearly' },
+        premium: { amount: 499, durationDays: 365, label: 'Premium Articles' }
     };
 
     const showInlineMessage = (element, message, isError) => {
@@ -102,10 +104,12 @@
     };
 
     const subscriptionPlanLabel = (plan) => ({
+        daily: '1 Day',
         weekly: 'Weekly',
         monthly: 'Monthly',
+        quarterly: '3 Months',
         yearly: 'Yearly',
-        premium: 'Premium'
+        premium: 'Premium Articles'
     }[String(plan || '').toLowerCase()] || 'Paid');
 
     const setSubscribeButtonState = (label, state) => {
@@ -964,13 +968,16 @@
                 const email = String(user.email || '').trim().toLowerCase();
                 if (!email) throw new Error('Your account does not have a verified email address. Sign in with an email-confirmed account before subscribing.');
                 const paymentMethod = $('input[name="paymentMethod"]:checked').value;
+                if (!['mpesa', 'paypal'].includes(paymentMethod)) {
+                    throw new Error('Choose M-Pesa or PayPal as your payment method.');
+                }
                 const normalizedPhone = normalizeKenyanMobile($('#subscribePhone').value);
                 if (paymentMethod === 'mpesa' && !normalizedPhone) {
                     showInlineMessage(subscriptionMessage, 'Enter a valid Kenyan mobile number, such as 0712345678, 0112345678, or +254712345678.', true);
                     $('#subscribePhone').focus();
                     return;
                 }
-                const phone = normalizedPhone || $('#subscribePhone').value.trim();
+                const phone = paymentMethod === 'mpesa' ? normalizedPhone : '';
                 if (paymentMethod === 'mpesa') {
                     const { data: payment, error: paymentError } = await client.functions.invoke('hyper-api', {
                         body: {
@@ -1065,7 +1072,7 @@
                 updatePaymentUI();
                 showInlineMessage(
                     subscriptionMessage,
-                    `${plan.label} request recorded as pending. The newsroom must verify the KES ${plan.amount.toLocaleString('en-KE')} payment before your subscription becomes active.`,
+                    `${plan.label} request recorded as pending. The newsroom must verify the Ksh ${plan.amount.toLocaleString('en-KE')} payment before your subscription becomes active.`,
                     false
                 );
             } catch (error) {
@@ -1082,21 +1089,20 @@
             if (!checked) return;
             checked.closest('.payment-method').classList.add('selected');
             const referencePlaceholders = {
-                mpesa: 'Enter M-Pesa transaction code',
-                paypal: 'Enter PayPal transaction ID',
-                kcb: 'Enter KCB transfer reference',
-                equity: 'Enter Equity Bank transfer reference',
-                family_bank: 'Enter Family Bank transfer reference'
+                paypal: 'Enter PayPal transaction ID'
             };
             const referenceInput = $('#paymentReference');
             const isMpesa = checked.value === 'mpesa';
+            const phoneInput = $('#subscribePhone');
+            $('#subscribePhoneGroup').hidden = !isMpesa;
+            phoneInput.required = isMpesa;
             $('#paymentReferenceGroup').hidden = isMpesa;
             referenceInput.required = !isMpesa;
-            referenceInput.placeholder = referencePlaceholders[checked.value] || 'Enter payment reference';
+            referenceInput.placeholder = referencePlaceholders[checked.value];
             $('#subscriptionCheckoutNote').textContent = isMpesa
-                ? 'M-Pesa payment confirmation is required before your subscription is activated.'
-                : 'Checkout is a placeholder. Requests stay pending until the newsroom verifies payment.';
-            $('#paymentReferenceHelp').textContent = 'Enter the transaction reference from your payment confirmation. The newsroom will verify it before activating your subscription.';
+                ? 'M-Pesa sends an automatic STK Push through hyper-api.'
+                : 'Send payment to theskynationmedia@gmail.com and enter your PayPal transaction ID. Requests stay pending until verified.';
+            $('#paymentReferenceHelp').textContent = 'Enter your PayPal transaction ID; the newsroom will verify it before activating your subscription.';
         };
         $$('input[name="paymentMethod"]').forEach((radio) => radio.addEventListener('change', updatePaymentUI));
         updatePaymentUI();

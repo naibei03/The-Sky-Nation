@@ -1007,19 +1007,21 @@
                 </div>
                 <input type="hidden" id="subscribeName">
                 <div class="form-grid">
-                    <div class="form-group">
+                    <div class="form-group" id="subscribePhoneGroup">
                         <label for="subscribePhone">M-Pesa Phone Number</label>
-                        <input type="tel" id="subscribePhone" autocomplete="tel" inputmode="tel" placeholder="07XX XXX XXX or +254 7XX XXX XXX" maxlength="20" aria-describedby="subscribePhoneHelp" required>
-                        <small id="subscribePhoneHelp">Use a Kenyan mobile number starting with 07, 01, or +254.</small>
+                        <input type="tel" id="subscribePhone" autocomplete="tel" inputmode="tel" placeholder="07XX XXX XXX or +254 7XX XXX XXX" maxlength="20" aria-describedby="subscribePhoneHelp">
+                        <small id="subscribePhoneHelp">M-Pesa payment uses an automatic STK Push through hyper-api.</small>
                     </div>
                     <div class="form-group">
                         <label for="subscribePlan">Subscription Plan</label>
                         <select id="subscribePlan" required>
                             <option value="">Select a plan</option>
-                            <option value="weekly">Weekly — KES 199</option>
-                            <option value="monthly">Monthly — KES 599</option>
-                            <option value="yearly">Yearly — KES 2,999</option>
-                            <option value="premium">Premium yearly — KES 5,999</option>
+                            <option value="daily">1 Day — Ksh 19 (1 day access)</option>
+                            <option value="weekly">Weekly — Ksh 49 (7 days access)</option>
+                            <option value="monthly">Monthly — Ksh 99 (30 days access)</option>
+                            <option value="quarterly">3 Months — Ksh 199 (90 days access)</option>
+                            <option value="yearly">Yearly — Ksh 299 (365 days access)</option>
+                            <option value="premium">Premium Articles — Ksh 499 (365 days full access including exclusive premium stories)</option>
                         </select>
                     </div>
                 </div>
@@ -1031,6 +1033,7 @@
                             <i class="fas fa-mobile-alt payment-icon"></i>
                             <div>
                                 <span>M-Pesa</span>
+                                <div>Automatic STK Push via hyper-api.</div>
                             </div>
                         </label>
                         <label class="payment-method">
@@ -1038,38 +1041,8 @@
                             <i class="fab fa-paypal payment-icon"></i>
                             <div>
                                 <span>PayPal</span>
-                                <div class="paypal-details payment-details">
-                                    Send payment to <strong>naibeisamwel19@gmail.com</strong>.
-                                </div>
-                            </div>
-                        </label>
-                        <label class="payment-method">
-                            <input type="radio" name="paymentMethod" value="kcb">
-                            <i class="fas fa-university payment-icon"></i>
-                            <div>
-                                <span>KCB</span>
-                                <div class="kcb-details payment-details">
-                                    Account number: <strong>1295755612</strong>
-                                </div>
-                            </div>
-                        </label>
-                        <label class="payment-method">
-                            <input type="radio" name="paymentMethod" value="equity">
-                            <i class="fas fa-university payment-icon"></i>
-                            <div>
-                                <span>Equity Bank</span>
-                                <div class="equity-details payment-details">
-                                    Account number: <strong>12342</strong>
-                                </div>
-                            </div>
-                        </label>
-                        <label class="payment-method">
-                            <input type="radio" name="paymentMethod" value="family_bank">
-                            <i class="fas fa-university payment-icon"></i>
-                            <div>
-                                <span>Family Bank</span>
-                                <div class="family_bank-details payment-details">
-                                    Account number: <strong>23071</strong>
+                                <div>
+                                    Send payment to <strong>theskynationmedia@gmail.com</strong>.
                                 </div>
                             </div>
                         </label>
@@ -1077,10 +1050,10 @@
                 </div>
                 <div class="form-group" id="paymentReferenceGroup">
                     <label for="paymentReference">Payment reference</label>
-                    <input type="text" id="paymentReference" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Enter M-Pesa transaction code" aria-describedby="paymentReferenceHelp" required>
-                    <small id="paymentReferenceHelp">Enter the transaction code from your M-Pesa confirmation message. The newsroom will verify it before activating your subscription.</small>
+                    <input type="text" id="paymentReference" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Enter PayPal transaction ID" aria-describedby="paymentReferenceHelp">
+                    <small id="paymentReferenceHelp">Enter your PayPal transaction ID; the newsroom will verify it before activating your subscription.</small>
                 </div>
-                <p class="checkout-placeholder" id="subscriptionCheckoutNote">M-Pesa payment confirmation is required before your subscription is activated.</p>
+                <p class="checkout-placeholder" id="subscriptionCheckoutNote">M-Pesa sends an automatic STK Push through hyper-api.</p>
                 <p class="data-status" id="subscriptionMessage" role="status" aria-live="polite"></p>
                 <button type="submit" class="form-submit">Subscribe Now</button>
                 <div class="form-footer">
