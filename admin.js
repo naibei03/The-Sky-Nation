@@ -21,18 +21,43 @@
     const saveAdButton = $('#saveAdButton');
     let adminUser = null;
     let mfaFactorId = null;
+    const networkErrorMessage = 'Network error, please refresh.';
+    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|could not choose the best candidate function|failed to send (?:a )?request to the edge function|supabase is unreachable|database is unreachable|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
+
+    const normalizeUserMessage = (message) => {
+        const text = String(message || '');
+        return text === networkErrorMessage || networkFailurePattern.test(text)
+            ? networkErrorMessage
+            : text;
+    };
+
+    const isNetworkFailure = (error) => {
+        const messages = [];
+        let current = error;
+        for (let depth = 0; current && depth < 4; depth += 1) {
+            if (typeof current === 'string') {
+                messages.push(current);
+                break;
+            }
+            if (current.message) messages.push(current.message);
+            if (current.name) messages.push(current.name);
+            if (current.context && current.context.message) messages.push(current.context.message);
+            if (current.context && current.context.status === 0) messages.push('network error');
+            current = current.cause;
+        }
+        return networkFailurePattern.test(messages.join(' '));
+    };
 
     const setStatus = (element, message, state) => {
-        element.textContent = message;
+        element.textContent = normalizeUserMessage(message);
         if (state) element.dataset.state = state;
         else delete element.dataset.state;
     };
 
     const errorMessage = (error) => {
+        if (isNetworkFailure(error)) return networkErrorMessage;
         const message = error && error.message ? error.message : String(error);
-        return /failed to fetch|networkerror/i.test(message)
-            ? `${message}. Supabase is unreachable; verify the project URL in supabase-client.js, confirm the project is active, and check network/DNS access.`
-            : message;
+        return message;
     };
 
     const makeElement = (tag, text, className) => {
@@ -360,7 +385,7 @@
                     .from('contributor-docs')
                     .createSignedUrl(submission.document_url, 60);
                 if (signedError) {
-                    details.append(makeElement('p', `Verification document unavailable: ${errorMessage(signedError)}`, 'status'));
+                    details.append(makeElement('p', normalizeUserMessage(`Verification document unavailable: ${errorMessage(signedError)}`), 'status'));
                 } else {
                     const documentLink = makeElement('a', 'View verification document');
                     documentLink.href = signedData.signedUrl;

@@ -23,6 +23,32 @@
     let articleAccessPoll = null;
     let articleViewCounted = false;
     let engagementRequestId = 0;
+    const networkErrorMessage = 'Network error, please refresh.';
+    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|could not choose the best candidate function|failed to send (?:a )?request to the edge function|supabase is unreachable|database is unreachable|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
+
+    const normalizeUserMessage = (message) => {
+        const text = String(message || '');
+        return text === networkErrorMessage || networkFailurePattern.test(text)
+            ? networkErrorMessage
+            : text;
+    };
+
+    const isNetworkFailure = (error) => {
+        const messages = [];
+        let current = error;
+        for (let depth = 0; current && depth < 4; depth += 1) {
+            if (typeof current === 'string') {
+                messages.push(current);
+                break;
+            }
+            if (current.message) messages.push(current.message);
+            if (current.name) messages.push(current.name);
+            if (current.context && current.context.message) messages.push(current.context.message);
+            if (current.context && current.context.status === 0) messages.push('network error');
+            current = current.cause;
+        }
+        return networkFailurePattern.test(messages.join(' '));
+    };
 
     const accountDisplayName = (user) => {
         const metadata = user && user.user_metadata ? user.user_metadata : {};
@@ -100,7 +126,9 @@
         } catch (error) {
             if (requestId !== accountStatusRequestId) return;
             accountStatusBadge.dataset.state = 'error';
-            accountStatusText.textContent = `${displayName} • Status unavailable`;
+            accountStatusText.textContent = isNetworkFailure(error)
+                ? networkErrorMessage
+                : `${displayName} • Status unavailable`;
             planAction.hidden = false;
             planAction.dataset.planState = 'loading';
             console.error('Checking article-page subscription status failed:', error);
@@ -113,17 +141,17 @@
     };
 
     const setStatus = (message, isError) => {
-        status.textContent = message;
-        status.hidden = !message;
+        const userMessage = normalizeUserMessage(message);
+        status.textContent = userMessage;
+        status.hidden = !userMessage;
         if (isError) status.dataset.state = 'error';
         else delete status.dataset.state;
     };
 
     const errorMessage = (error) => {
+        if (isNetworkFailure(error)) return networkErrorMessage;
         const message = error && error.message ? error.message : String(error);
-        return /failed to fetch|networkerror/i.test(message)
-            ? `${message}. Supabase is unreachable; verify the project URL in supabase-client.js, confirm the project is active, and check network/DNS access.`
-            : message;
+        return message;
     };
 
     const makeElement = (tag, text, className) => {
@@ -161,7 +189,7 @@
     const setEngagementStatus = (message, isError = false) => {
         const statusElement = $('#engagementStatus');
         statusElement.replaceChildren();
-        statusElement.textContent = message;
+        statusElement.textContent = normalizeUserMessage(message);
         if (isError) statusElement.dataset.state = 'error';
         else delete statusElement.dataset.state;
     };
@@ -558,7 +586,7 @@
             await loadRelated(currentArticle);
         } catch (error) {
             relatedSection.hidden = false;
-            $('#relatedStories').replaceChildren(makeElement('p', `Related stories could not be loaded: ${errorMessage(error)}`, 'data-status'));
+            $('#relatedStories').replaceChildren(makeElement('p', normalizeUserMessage(`Related stories could not be loaded: ${errorMessage(error)}`), 'data-status'));
         }
     };
 
@@ -663,7 +691,7 @@
             console.error('Loading article failed:', error);
         });
         loadTrending().catch((error) => {
-            trendingList.replaceChildren(makeElement('li', `Trending stories could not be loaded: ${errorMessage(error)}`, 'data-status'));
+            trendingList.replaceChildren(makeElement('li', normalizeUserMessage(`Trending stories could not be loaded: ${errorMessage(error)}`), 'data-status'));
             console.error('Loading trending stories failed:', error);
         });
     }

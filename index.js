@@ -51,6 +51,32 @@
     let accountStatusRequestId = 0;
     let accountAccessRequestId = 0;
     let promptedSubscriptionUserId = null;
+    const networkErrorMessage = 'Network error, please refresh.';
+    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|could not choose the best candidate function|failed to send (?:a )?request to the edge function|supabase is unreachable|database is unreachable|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
+
+    const normalizeUserMessage = (message) => {
+        const text = String(message || '');
+        return text === networkErrorMessage || networkFailurePattern.test(text)
+            ? networkErrorMessage
+            : text;
+    };
+
+    const isNetworkFailure = (error) => {
+        const messages = [];
+        let current = error;
+        for (let depth = 0; current && depth < 4; depth += 1) {
+            if (typeof current === 'string') {
+                messages.push(current);
+                break;
+            }
+            if (current.message) messages.push(current.message);
+            if (current.name) messages.push(current.name);
+            if (current.context && current.context.message) messages.push(current.context.message);
+            if (current.context && current.context.status === 0) messages.push('network error');
+            current = current.cause;
+        }
+        return networkFailurePattern.test(messages.join(' '));
+    };
 
     const makeElement = (tag, text, className) => {
         const element = document.createElement(tag);
@@ -61,7 +87,7 @@
 
     const showStatus = (element, message, isError) => {
         if (!element) return;
-        element.textContent = message;
+        element.textContent = normalizeUserMessage(message);
         element.hidden = false;
         if (isError) element.dataset.state = 'error';
         else delete element.dataset.state;
@@ -85,7 +111,7 @@
 
     const showInlineMessage = (element, message, isError) => {
         if (!element) return;
-        element.textContent = message;
+        element.textContent = normalizeUserMessage(message);
         if (isError) element.dataset.state = 'error';
         else delete element.dataset.state;
     };
@@ -184,7 +210,9 @@
         } catch (error) {
             if (requestId !== accountStatusRequestId) return;
             accountStatusBadge.dataset.state = 'error';
-            accountStatusText.textContent = `${displayName} • Status unavailable`;
+            accountStatusText.textContent = isNetworkFailure(error)
+                ? networkErrorMessage
+                : `${displayName} • Status unavailable`;
             setSubscribeButtonState('View Plans', 'loading');
             console.error('Checking account subscription status failed:', error);
         }
@@ -225,7 +253,9 @@
             if (accountStatusBadge && accountStatusText && activeUser && activeUser.id === user.id) {
                 accountStatusBadge.hidden = false;
                 accountStatusBadge.dataset.state = 'error';
-                accountStatusText.textContent = `${accountDisplayName(user)} • Status unavailable`;
+                accountStatusText.textContent = isNetworkFailure(error)
+                    ? networkErrorMessage
+                    : `${accountDisplayName(user)} • Status unavailable`;
             }
             showInlineMessage(loginMessage, `Could not verify account access: ${errorMessage(error)}`, true);
             console.error('Checking paid account access failed:', error);
@@ -617,11 +647,9 @@
     };
 
     const errorMessage = (error) => {
+        if (isNetworkFailure(error)) return networkErrorMessage;
         const rawMessage = error && error.message ? error.message : String(error);
-        const message = rawMessage.replace(/\bpaystack\b/gi, 'M-Pesa payment service');
-        return /failed to fetch|networkerror/i.test(message)
-            ? `${message}. Supabase is unreachable; verify the project URL in supabase-client.js, confirm the project is active, and check network/DNS access.`
-            : message;
+        return rawMessage.replace(/\bpaystack\b/gi, 'M-Pesa payment service');
     };
 
     const getCurrentUser = async () => {
@@ -708,22 +736,22 @@
             renderAds([]);
         } else {
             loadArticles().catch((error) => {
-                articleContainer.replaceChildren(makeElement('p', `Could not load articles: ${errorMessage(error)}`, 'data-status'));
+                articleContainer.replaceChildren(makeElement('p', normalizeUserMessage(`Could not load articles: ${errorMessage(error)}`), 'data-status'));
                 showStatus(homepageStatus, `Article service error: ${errorMessage(error)}`, true);
                 console.error('Loading articles failed:', error);
             });
             loadTrending().catch((error) => {
                 renderTrending([]);
-                const message = makeElement('li', `Could not load trending stories: ${errorMessage(error)}`, 'data-status');
+                const message = makeElement('li', normalizeUserMessage(`Could not load trending stories: ${errorMessage(error)}`), 'data-status');
                 trendingList.replaceChildren(message);
                 console.error('Loading trending stories failed:', error);
             });
             loadTopics().catch((error) => {
-                topicItems.replaceChildren(makeElement('li', `Could not load reader topics: ${errorMessage(error)}`, 'data-status'));
+                topicItems.replaceChildren(makeElement('li', normalizeUserMessage(`Could not load reader topics: ${errorMessage(error)}`), 'data-status'));
                 console.error('Loading reader topics failed:', error);
             });
             loadAds().catch((error) => {
-                adsList.replaceChildren(makeElement('p', `Could not load advertisements: ${errorMessage(error)}`, 'data-status'));
+                adsList.replaceChildren(makeElement('p', normalizeUserMessage(`Could not load advertisements: ${errorMessage(error)}`), 'data-status'));
                 console.error('Loading advertisements failed:', error);
             });
             window.setInterval(refreshPublishedStories, 30000);
@@ -911,7 +939,7 @@
                 const deliveryHint = /sending recovery email/i.test(detail)
                     ? ' Check the Supabase Auth SMTP/email provider configuration and email logs, then retry.'
                     : '';
-                message.textContent = `Password reset failed: ${detail}.${deliveryHint}`;
+                message.textContent = normalizeUserMessage(`Password reset failed: ${detail}.${deliveryHint}`);
                 message.hidden = false;
                 message.dataset.state = 'error';
             } finally {
