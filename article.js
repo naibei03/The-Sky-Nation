@@ -44,6 +44,7 @@
             accountStatusBadge.dataset.state = '';
             accountStatusText.textContent = '';
             if (accountStatusVerified) accountStatusVerified.hidden = true;
+            planAction.hidden = false;
             planAction.textContent = 'View Plans';
             planAction.dataset.planState = 'default';
             return;
@@ -54,27 +55,36 @@
         accountStatusBadge.dataset.state = 'loading';
         accountStatusText.textContent = `${displayName} • Checking plan…`;
         if (accountStatusVerified) accountStatusVerified.hidden = true;
+        planAction.hidden = false;
         planAction.textContent = 'View Plans';
         planAction.dataset.planState = 'loading';
 
         try {
             const now = new Date().toISOString();
-            const { data, error } = await client
-                .from('subscriptions')
-                .select('plan,ends_at')
-                .eq('user_id', user.id)
-                .eq('status', 'active')
-                .lte('starts_at', now)
-                .gt('ends_at', now)
-                .order('ends_at', { ascending: false })
-                .limit(1)
-                .maybeSingle();
-            if (error) throw error;
+            const [subscriptionResult, adminResult] = await Promise.all([
+                client
+                    .from('subscriptions')
+                    .select('plan,ends_at')
+                    .eq('user_id', user.id)
+                    .eq('status', 'active')
+                    .lte('starts_at', now)
+                    .gt('ends_at', now)
+                    .order('ends_at', { ascending: false })
+                    .limit(1)
+                    .maybeSingle(),
+                client.rpc('is_sky_nation_admin')
+            ]);
+            if (subscriptionResult.error) throw subscriptionResult.error;
+            if (adminResult.error) throw adminResult.error;
             if (requestId !== accountStatusRequestId || !currentUser || currentUser.id !== user.id) return;
 
-            if (data) {
+            if (adminResult.data === true) {
+                accountStatusBadge.dataset.state = 'admin';
+                accountStatusText.textContent = `${displayName} • Editorial Admin`;
+                planAction.hidden = true;
+            } else if (subscriptionResult.data) {
                 accountStatusBadge.dataset.state = 'active';
-                accountStatusText.textContent = `${displayName} • ${subscriptionPlanLabel(data.plan)} Subscriber`;
+                accountStatusText.textContent = `${displayName} • ${subscriptionPlanLabel(subscriptionResult.data.plan)} Subscriber`;
                 if (accountStatusVerified) accountStatusVerified.hidden = false;
                 planAction.textContent = 'Active Plan';
                 planAction.dataset.planState = 'active';
@@ -88,6 +98,7 @@
             if (requestId !== accountStatusRequestId) return;
             accountStatusBadge.dataset.state = 'error';
             accountStatusText.textContent = `${displayName} • Status unavailable`;
+            planAction.hidden = false;
             planAction.dataset.planState = 'loading';
             console.error('Checking article-page subscription status failed:', error);
         }

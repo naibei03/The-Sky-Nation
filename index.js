@@ -49,6 +49,8 @@
     let storyRefreshInProgress = false;
     let registrationFeeDue = true;
     let accountStatusRequestId = 0;
+    let accountAccessRequestId = 0;
+    let promptedSubscriptionUserId = null;
 
     const makeElement = (tag, text, className) => {
         const element = document.createElement(tag);
@@ -113,7 +115,30 @@
         subscribeButton.setAttribute('aria-label', label === 'Active Plan' ? 'Your subscription is active' : `${label} subscription`);
     };
 
-    const updateAccountStatusBadge = async (user) => {
+    const getAccountAccessStatus = async (userId) => {
+        const now = new Date().toISOString();
+        const [subscriptionResult, adminResult] = await Promise.all([
+            client
+                .from('subscriptions')
+                .select('plan,ends_at')
+                .eq('user_id', userId)
+                .eq('status', 'active')
+                .lte('starts_at', now)
+                .gt('ends_at', now)
+                .order('ends_at', { ascending: false })
+                .limit(1)
+                .maybeSingle(),
+            client.rpc('is_sky_nation_admin')
+        ]);
+        if (subscriptionResult.error) throw subscriptionResult.error;
+        if (adminResult.error) throw adminResult.error;
+        return {
+            subscription: subscriptionResult.data,
+            isAdmin: adminResult.data === true
+        };
+    };
+
+    const updateAccountStatusBadge = async (user, knownAccess) => {
         const requestId = ++accountStatusRequestId;
         if (!accountStatusBadge || !accountStatusText) return;
         if (!user) {
@@ -121,6 +146,7 @@
             accountStatusBadge.dataset.state = '';
             accountStatusText.textContent = '';
             if (accountStatusVerified) accountStatusVerified.hidden = true;
+            if (subscribeButton) subscribeButton.hidden = false;
             setSubscribeButtonState('Subscribe', 'default');
             return;
         }
@@ -130,26 +156,20 @@
         accountStatusBadge.dataset.state = 'loading';
         accountStatusText.textContent = `${displayName} • Checking plan…`;
         if (accountStatusVerified) accountStatusVerified.hidden = true;
+        if (subscribeButton) subscribeButton.hidden = false;
         setSubscribeButtonState('View Plans', 'loading');
 
         try {
-            const now = new Date().toISOString();
-            const { data, error } = await client
-                .from('subscriptions')
-                .select('plan,ends_at')
-                .eq('user_id', user.id)
-                .eq('status', 'active')
-                .lte('starts_at', now)
-                .gt('ends_at', now)
-                .order('ends_at', { ascending: false })
-                .limit(1)
-                .maybeSingle();
-            if (error) throw error;
+            const access = knownAccess || await getAccountAccessStatus(user.id);
             if (requestId !== accountStatusRequestId || !activeUser || activeUser.id !== user.id) return;
 
-            if (data) {
+            if (access.isAdmin) {
+                accountStatusBadge.dataset.state = 'admin';
+                accountStatusText.textContent = `${displayName} • Editorial Admin`;
+                if (subscribeButton) subscribeButton.hidden = true;
+            } else if (access.subscription) {
                 accountStatusBadge.dataset.state = 'active';
-                accountStatusText.textContent = `${displayName} • ${subscriptionPlanLabel(data.plan)} Subscriber`;
+                accountStatusText.textContent = `${displayName} • ${subscriptionPlanLabel(access.subscription.plan)} Subscriber`;
                 if (accountStatusVerified) accountStatusVerified.hidden = false;
                 setSubscribeButtonState('Active Plan', 'active');
             } else {
@@ -163,6 +183,49 @@
             accountStatusText.textContent = `${displayName} • Status unavailable`;
             setSubscribeButtonState('View Plans', 'loading');
             console.error('Checking account subscription status failed:', error);
+        }
+    };
+
+    const ensurePaidAccountAccess = async (user) => {
+        const requestId = ++accountAccessRequestId;
+        if (!user) {
+            promptedSubscriptionUserId = null;
+            updateAccountStatusBadge(null);
+            return false;
+        }
+
+        try {
+            const access = await getAccountAccessStatus(user.id);
+            if (requestId !== accountAccessRequestId || !activeUser || activeUser.id !== user.id) return false;
+            await updateAccountStatusBadge(user, access);
+            if (access.isAdmin || access.subscription) {
+                promptedSubscriptionUserId = null;
+                return true;
+            }
+
+            setSubscriptionIdentity(user);
+            if (promptedSubscriptionUserId !== user.id) {
+                promptedSubscriptionUserId = user.id;
+                pendingSubscribe = false;
+                showInlineMessage(
+                    subscriptionMessage,
+                    'Complete your M-Pesa plan payment to verify and unlock your account.',
+                    false
+                );
+                closeAllModals();
+                openModal(modals.subscribe);
+            }
+            return false;
+        } catch (error) {
+            if (requestId !== accountAccessRequestId) return false;
+            if (accountStatusBadge && accountStatusText && activeUser && activeUser.id === user.id) {
+                accountStatusBadge.hidden = false;
+                accountStatusBadge.dataset.state = 'error';
+                accountStatusText.textContent = `${accountDisplayName(user)} • Status unavailable`;
+            }
+            showInlineMessage(loginMessage, `Could not verify account access: ${errorMessage(error)}`, true);
+            console.error('Checking paid account access failed:', error);
+            return false;
         }
     };
 
@@ -245,9 +308,16 @@
             : date.toLocaleDateString('en-KE', { year: 'numeric', month: 'long', day: 'numeric' });
     };
 
-    const makeArticleCard = (article, featured) => {
+    const newestFirst = (items) => [...items].sort((a, b) => {
+        const aTime = new Date(a.created_at).getTime();
+        const bTime = new Date(b.created_at).getTime();
+        return (Number.isNaN(bTime) ? 0 : bTime) - (Number.isNaN(aTime) ? 0 : aTime);
+    });
+
+    const makeArticleCard = (article, featured, latest) => {
         const card = document.createElement('article');
         card.className = featured ? 'article featured-article' : 'article news-card';
+        if (article.is_breaking) card.classList.add('breaking-article');
 
         const image = document.createElement(featured ? 'figure' : 'div');
         image.className = featured ? 'featured-thumbnail' : 'news-card-image';
@@ -260,7 +330,16 @@
             card.append(body);
         }
 
-        body.append(makeElement('span', article.category || 'News', 'article-kicker'));
+        const statusRow = document.createElement('div');
+        statusRow.className = 'article-status-row';
+        statusRow.append(makeElement('span', article.category || 'News', 'article-kicker'));
+        if (article.is_breaking) {
+            statusRow.append(makeElement('span', 'Breaking', 'breaking-status'));
+        }
+        if (latest) {
+            statusRow.append(makeElement('span', 'Latest', 'latest-status'));
+        }
+        body.append(statusRow);
         const title = makeElement('h3', article.title || 'Untitled story');
         body.append(title);
         body.append(makeElement(
@@ -287,10 +366,13 @@
             return;
         }
 
-        articleContainer.append(makeArticleCard(items[0], true));
-        if (items.length > 1) {
+        const sortedItems = newestFirst(items);
+        articleContainer.append(makeArticleCard(sortedItems[0], true, true));
+        if (sortedItems.length > 1) {
             articleContainer.append(makeElement('h2', 'More News', 'more-news-title'));
-            items.slice(1).forEach((article) => articleContainer.append(makeArticleCard(article, false)));
+            sortedItems.slice(1).forEach((article) => {
+                articleContainer.append(makeArticleCard(article, false, false));
+            });
         }
     };
 
@@ -382,12 +464,24 @@
                 ? articles.filter((article) => article.is_breaking)
                 : articles.filter((article) => String(article.category || '').toLowerCase() === activeCategory.toLowerCase());
         renderArticles(filteredArticles);
-        const breaking = articles.find((article) => article.is_breaking);
-        if (breaking) {
-            const title = breaking.title || 'Breaking update';
-            breakingNewsLink.textContent = title;
-            breakingNewsCopy.textContent = title;
-            breakingNewsLink.href = articleUrl(breaking.id);
+        const breakingArticles = newestFirst(articles.filter((article) => article.is_breaking));
+        if (breakingArticles.length) {
+            const track = $('#breakingNewsTrack');
+            track.replaceChildren();
+            for (let copyIndex = 0; copyIndex < 2; copyIndex += 1) {
+                breakingArticles.forEach((article) => {
+                    const group = document.createElement('div');
+                    group.className = 'breaking-news-group';
+                    if (copyIndex === 1) group.setAttribute('aria-hidden', 'true');
+
+                    const item = copyIndex === 0
+                        ? makeElement('a', article.title || 'Breaking update')
+                        : makeElement('span', article.title || 'Breaking update');
+                    if (copyIndex === 0) item.href = articleUrl(article.id);
+                    group.append(item);
+                    track.append(group);
+                });
+            }
             breakingNews.hidden = false;
         } else {
             breakingNews.hidden = true;
@@ -726,9 +820,9 @@
                 activeUser = result.data.user;
                 setLoginButton(activeUser);
                 setSubscriptionIdentity(activeUser);
-                updateAccountStatusBadge(activeUser);
                 showInlineMessage(loginMessage, '', false);
                 $('#loginForm').reset();
+                if (!await ensurePaidAccountAccess(activeUser)) return;
                 closeAllModals();
                 if (pendingTopic && activeUser) {
                     pendingTopic = false;
@@ -890,7 +984,7 @@
                         }
                         throw new Error(detail);
                     }
-                    if (!payment || !payment.payment_id) {
+                    if (!payment || !payment.reference) {
                         throw new Error('The payment service did not return a payment request.');
                     }
 
@@ -903,36 +997,38 @@
                     );
                     submitButton.textContent = 'Waiting for payment…';
 
-                    for (let attempt = 0; attempt < 40; attempt += 1) {
+                    while (true) {
                         await new Promise((resolve) => window.setTimeout(resolve, 3000));
-                        const { data: currentPayment, error: statusError } = await client
-                            .from('payments')
-                            .select('status')
-                            .eq('id', payment.payment_id)
-                            .maybeSingle();
-                        if (statusError) throw statusError;
-                        if (!currentPayment) throw new Error('The payment status could not be found.');
-                        if (currentPayment.status === 'success') {
-                            await updateAccountStatusBadge(user);
-                            showInlineMessage(
-                                subscriptionMessage,
-                                'Payment confirmed. Your subscription is active.',
-                                false
-                            );
+                        const { data: verification, error: verificationError } = await client.functions.invoke('hyper-api', {
+                            body: { action: 'verify', reference: payment.reference }
+                        });
+                        if (verificationError) {
+                            let detail = verificationError.message;
+                            if (verificationError.context && typeof verificationError.context.json === 'function') {
+                                const responseBody = await verificationError.context.json();
+                                if (responseBody && responseBody.error) detail = responseBody.error;
+                            }
+                            throw new Error(detail);
+                        }
+                        if (!verification || !verification.status) {
+                            throw new Error('The M-Pesa payment status could not be verified.');
+                        }
+                        if (verification.status === 'success') {
+                            const access = await getAccountAccessStatus(user.id);
+                            await updateAccountStatusBadge(user, access);
+                            if (!access.subscription && !access.isAdmin) {
+                                throw new Error('Payment was confirmed, but the subscription is not active yet. Please try verifying again.');
+                            }
+                            promptedSubscriptionUserId = null;
+                            showStatus(homepageStatus, 'M-Pesa payment confirmed. Your subscription and article access are now active.', false);
+                            closeAllModals();
                             return;
                         }
-                        if (currentPayment.status === 'failed' || currentPayment.status === 'abandoned') {
+                        if (verification.status === 'failed' || verification.status === 'abandoned') {
                             showInlineMessage(subscriptionMessage, 'The payment was not completed. You can try again.', true);
                             return;
                         }
                     }
-
-                    showInlineMessage(
-                        subscriptionMessage,
-                        'Payment is still awaiting confirmation. You can close this window; do not pay again while it is pending.',
-                        false
-                    );
-                    return;
                 }
 
                 const { data: pendingRows, error: pendingError } = await client
@@ -1250,7 +1346,7 @@
             getCurrentUser().then((user) => {
                 activeUser = user;
                 setLoginButton(activeUser);
-                updateAccountStatusBadge(activeUser);
+                ensurePaidAccountAccess(activeUser);
                 updateAdminDashboardButton(activeUser).catch((error) => {
                     console.error('Checking editorial access failed:', error);
                 });
@@ -1258,11 +1354,12 @@
                 showInlineMessage(loginMessage, `Could not restore your session: ${errorMessage(error)}`, true);
             });
             client.auth.onAuthStateChange((_event, session) => {
-                activeUser = session && session.user ? session.user : null;
-                setLoginButton(activeUser);
-                setSubscriptionIdentity(activeUser);
-                updateAccountStatusBadge(activeUser);
-                updateAdminDashboardButton(activeUser).catch((error) => {
+                const user = session && session.user ? session.user : null;
+                activeUser = user;
+                setLoginButton(user);
+                setSubscriptionIdentity(user);
+                window.setTimeout(() => ensurePaidAccountAccess(user), 0);
+                updateAdminDashboardButton(user).catch((error) => {
                     console.error('Checking editorial access failed:', error);
                 });
             });
@@ -1277,13 +1374,13 @@
             openModal(modals.login);
         } else if (pageQuery.get('login') === '1') {
             pendingSubscribe = true;
-            getCurrentUser().then((user) => {
+            getCurrentUser().then(async (user) => {
                 if (user) {
                     activeUser = user;
                     setLoginButton(user);
                     setSubscriptionIdentity(user);
-                    updateAccountStatusBadge(user);
                     pendingSubscribe = false;
+                    if (!await ensurePaidAccountAccess(user)) return;
                     openModal(modals.subscribe);
                 } else {
                     setAuthMode('login');
