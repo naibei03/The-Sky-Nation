@@ -467,6 +467,7 @@
         const breakingArticles = newestFirst(articles.filter((article) => article.is_breaking));
         if (breakingArticles.length) {
             const track = $('#breakingNewsTrack');
+            track.style.animationDuration = `${Math.max(90, breakingArticles.length * 12)}s`;
             track.replaceChildren();
             for (let copyIndex = 0; copyIndex < 2; copyIndex += 1) {
                 breakingArticles.forEach((article) => {
@@ -480,6 +481,10 @@
                     if (copyIndex === 0) item.href = articleUrl(article.id);
                     group.append(item);
                     track.append(group);
+
+                    const separator = makeElement('span', '•', 'breaking-news-separator');
+                    separator.setAttribute('aria-hidden', 'true');
+                    track.append(separator);
                 });
             }
             breakingNews.hidden = false;

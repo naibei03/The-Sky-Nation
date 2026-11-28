@@ -22,6 +22,7 @@
     let articleAccessRefreshQueued = false;
     let articleAccessPoll = null;
     let articleViewCounted = false;
+    let engagementRequestId = 0;
 
     const accountDisplayName = (user) => {
         const metadata = user && user.user_metadata ? user.user_metadata : {};
@@ -154,6 +155,255 @@
     };
 
     const articleUrl = (id) => `article.html?id=${encodeURIComponent(String(id))}`;
+
+    const setEngagementStatus = (message, isError = false) => {
+        const statusElement = $('#engagementStatus');
+        statusElement.replaceChildren();
+        statusElement.textContent = message;
+        if (isError) statusElement.dataset.state = 'error';
+        else delete statusElement.dataset.state;
+    };
+
+    const showSignInPrompt = () => {
+        const statusElement = $('#engagementStatus');
+        statusElement.replaceChildren(document.createTextNode('Please sign in to like this article. '));
+        const link = makeElement('a', 'Sign in');
+        link.href = 'index.html?signup=1';
+        statusElement.append(link);
+        delete statusElement.dataset.state;
+    };
+
+    const updateCommentComposer = () => {
+        $('#commentForm').hidden = !currentUser;
+        $('#commentSignIn').hidden = Boolean(currentUser);
+    };
+
+    const renderComments = (comments) => {
+        const list = $('#commentList');
+        list.replaceChildren();
+        if (!comments.length) {
+            list.append(makeElement('p', 'No comments yet. Start the conversation.', 'data-status'));
+            return;
+        }
+
+        comments.forEach((comment) => {
+            const item = document.createElement('article');
+            item.className = 'comment-item';
+            const header = document.createElement('div');
+            header.className = 'comment-item-header';
+            const author = makeElement('span', comment.author_name || 'Reader', 'comment-author');
+            const createdAt = new Date(comment.created_at);
+            const dateText = Number.isNaN(createdAt.getTime())
+                ? formatDate(comment.created_at)
+                : createdAt.toLocaleString('en-KE', { dateStyle: 'medium', timeStyle: 'short' });
+            const date = makeElement('time', dateText, 'comment-date');
+            date.dateTime = comment.created_at || '';
+            header.append(author, date);
+            if (currentUser && comment.user_id === currentUser.id) {
+                const deleteButton = makeElement('button', 'Delete', 'comment-delete');
+                deleteButton.type = 'button';
+                deleteButton.setAttribute('aria-label', 'Delete your comment');
+                deleteButton.addEventListener('click', () => deleteComment(comment, deleteButton));
+                header.append(deleteButton);
+            }
+            item.append(header, makeElement('p', comment.body || '', 'comment-body'));
+            list.append(item);
+        });
+    };
+
+    const loadEngagement = async () => {
+        if (!client || !currentArticle) return false;
+        const requestId = ++engagementRequestId;
+        updateCommentComposer();
+
+        const likesRequest = client
+            .from('article_likes')
+            .select('article_id', { count: 'exact', head: true })
+            .eq('article_id', currentArticle.id);
+        const ownLikeRequest = currentUser
+            ? client
+                .from('article_likes')
+                .select('article_id')
+                .eq('article_id', currentArticle.id)
+                .eq('user_id', currentUser.id)
+                .maybeSingle()
+            : Promise.resolve({ data: null, error: null });
+        const commentsRequest = client
+            .from('article_comments')
+            .select('article_id,user_id,author_name,body,created_at')
+            .eq('article_id', currentArticle.id)
+            .order('created_at', { ascending: true });
+
+        const results = await Promise.allSettled([likesRequest, ownLikeRequest, commentsRequest]);
+        if (requestId !== engagementRequestId) return;
+
+        const errors = [];
+        const likesResult = results[0];
+        if (likesResult.status === 'fulfilled' && !likesResult.value.error) {
+            $('#likeCount').textContent = String(likesResult.value.count || 0);
+        } else {
+            const error = likesResult.status === 'rejected' ? likesResult.reason : likesResult.value.error;
+            errors.push(`Likes could not be loaded: ${errorMessage(error)}`);
+        }
+
+        const ownLikeResult = results[1];
+        if (ownLikeResult.status === 'fulfilled' && !ownLikeResult.value.error) {
+            $('#likeButton').setAttribute('aria-pressed', String(Boolean(ownLikeResult.value.data)));
+        } else {
+            const error = ownLikeResult.status === 'rejected' ? ownLikeResult.reason : ownLikeResult.value.error;
+            errors.push(`Your like status could not be loaded: ${errorMessage(error)}`);
+        }
+
+        const commentsResult = results[2];
+        if (commentsResult.status === 'fulfilled' && !commentsResult.value.error) {
+            const comments = commentsResult.value.data;
+            if (!Array.isArray(comments)) {
+                errors.push('Comments could not be loaded: Supabase returned an invalid response.');
+            } else {
+                $('#commentCount').textContent = String(comments.length);
+                $('#commentsHeadingCount').textContent = `(${comments.length})`;
+                renderComments(comments);
+            }
+        } else {
+            const error = commentsResult.status === 'rejected' ? commentsResult.reason : commentsResult.value.error;
+            errors.push(`Comments could not be loaded: ${errorMessage(error)}`);
+        }
+
+        setEngagementStatus(errors.join(' '), errors.length > 0);
+        if (errors.length) console.error('Loading article engagement failed:', errors);
+        return errors.length === 0;
+    };
+
+    const deleteComment = async (comment, button) => {
+        if (!currentUser || comment.user_id !== currentUser.id) return;
+        button.disabled = true;
+        try {
+            const { error } = await client
+                .from('article_comments')
+                .delete()
+                .eq('article_id', currentArticle.id)
+                .eq('user_id', currentUser.id)
+                .eq('body', comment.body)
+                .eq('created_at', comment.created_at);
+            if (error) throw error;
+            if (await loadEngagement()) setEngagementStatus('Your comment was deleted.');
+        } catch (error) {
+            button.disabled = false;
+            setEngagementStatus(`Your comment could not be deleted: ${errorMessage(error)}`, true);
+            console.error('Deleting article comment failed:', error);
+        }
+    };
+
+    const postComment = async (event) => {
+        event.preventDefault();
+        if (!currentUser) {
+            window.location.href = 'index.html?signup=1';
+            return;
+        }
+        const body = $('#commentBody').value.trim();
+        if (!body) {
+            $('#commentBody').focus();
+            return;
+        }
+
+        const submitButton = $('#commentSubmit');
+        submitButton.disabled = true;
+        try {
+            const { error } = await client.from('article_comments').insert({
+                article_id: currentArticle.id,
+                user_id: currentUser.id,
+                author_name: accountDisplayName(currentUser),
+                body
+            });
+            if (error) throw error;
+            $('#commentBody').value = '';
+            if (await loadEngagement()) setEngagementStatus('Your comment was posted.');
+        } catch (error) {
+            setEngagementStatus(`Your comment could not be posted: ${errorMessage(error)}`, true);
+            console.error('Posting article comment failed:', error);
+        } finally {
+            submitButton.disabled = false;
+        }
+    };
+
+    const toggleLike = async () => {
+        if (!currentUser) {
+            showSignInPrompt();
+            return;
+        }
+        const button = $('#likeButton');
+        button.disabled = true;
+        const isLiked = button.getAttribute('aria-pressed') === 'true';
+        try {
+            const result = isLiked
+                ? await client
+                    .from('article_likes')
+                    .delete()
+                    .eq('article_id', currentArticle.id)
+                    .eq('user_id', currentUser.id)
+                : await client.from('article_likes').insert({
+                    article_id: currentArticle.id,
+                    user_id: currentUser.id
+                });
+            if (result.error) throw result.error;
+            if (await loadEngagement()) {
+                setEngagementStatus(isLiked ? 'Like removed.' : 'You liked this article.');
+            }
+        } catch (error) {
+            setEngagementStatus(`Your like could not be updated: ${errorMessage(error)}`, true);
+            console.error('Updating article like failed:', error);
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    const copyArticleLink = async (url) => {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            await navigator.clipboard.writeText(url);
+            return;
+        }
+        const input = document.createElement('textarea');
+        input.value = url;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.append(input);
+        input.select();
+        const copied = document.execCommand('copy');
+        input.remove();
+        if (!copied) throw new Error('Clipboard access is unavailable in this browser.');
+    };
+
+    const shareArticle = async () => {
+        const url = new URL(articleUrl(currentArticle.id), window.location.href).href;
+        const title = currentArticle.title || 'The Sky Nation article';
+        if (typeof navigator.share === 'function' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+            try {
+                await navigator.share({ title, text: title, url });
+                setEngagementStatus('Article shared.');
+                return;
+            } catch (error) {
+                if (error && error.name === 'AbortError') return;
+                console.warn('Native article sharing failed; trying clipboard fallback:', error);
+            }
+        }
+
+        try {
+            await copyArticleLink(url);
+            setEngagementStatus('Link copied!');
+        } catch (error) {
+            setEngagementStatus(`The article link could not be copied: ${errorMessage(error)}`, true);
+            console.error('Copying article link failed:', error);
+        }
+    };
+
+    const configureShareLinks = () => {
+        const url = new URL(articleUrl(currentArticle.id), window.location.href).href;
+        const title = currentArticle.title || 'The Sky Nation article';
+        const shareText = `${title} ${url}`;
+        $('#whatsappShare').href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+        $('#xShare').href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`;
+    };
 
     const renderTrending = (articles) => {
         trendingList.replaceChildren();
@@ -356,6 +606,9 @@
         }
         currentArticle = previews[0];
         articlePreview = String(currentArticle.preview || '');
+        $('#commentsSection').hidden = false;
+        configureShareLinks();
+        await loadEngagement();
         const { data: canRead, error: accessError } = await client.rpc('can_read_all_articles');
         if (accessError) throw accessError;
         if (canRead === true) {
@@ -377,9 +630,18 @@
     if (!client) {
         setStatus('Supabase could not be initialized. Check the SDK and client configuration scripts.', true);
     } else {
+        $('#likeButton').addEventListener('click', toggleLike);
+        $('#commentButton').addEventListener('click', () => {
+            $('#commentsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        $('#commentForm').addEventListener('submit', postComment);
+        $('#shareButton').addEventListener('click', shareArticle);
+
         client.auth.getUser().then(({ data, error }) => {
             if (error) throw error;
             currentUser = data.user || null;
+            updateCommentComposer();
+            loadEngagement();
             return updateAccountStatusBadge(currentUser);
         }).catch((error) => {
             console.error('Restoring article-page account status failed:', error);
@@ -387,6 +649,7 @@
         client.auth.onAuthStateChange((_event, session) => {
             currentUser = session && session.user ? session.user : null;
             updateAccountStatusBadge(currentUser);
+            loadEngagement();
             refreshArticleAccess();
         });
         window.addEventListener('focus', refreshAccountStatus);

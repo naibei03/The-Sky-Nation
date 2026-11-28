@@ -124,6 +124,84 @@
         .meta, .view-count { color: var(--muted); font-size: 0.9rem; }
         .story-content { max-width: 75ch; margin-top: 1.5rem; }
         .story-content p { margin: 0 0 1.1rem; line-height: 1.8; }
+        .engagement-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.65rem;
+            margin-top: 1.5rem;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border);
+        }
+        .engagement-button,
+        .share-link,
+        .comment-delete {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            min-height: 40px;
+            padding: 0.55rem 0.85rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            color: var(--navy);
+            background: #fff;
+            font: 700 0.9rem/1.2 Inter, sans-serif;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .engagement-button:hover,
+        .share-link:hover,
+        .comment-delete:hover { border-color: var(--sky); background: #f0f9ff; }
+        .engagement-button[aria-pressed="true"] { border-color: #ef4444; color: #b91c1c; background: #fef2f2; }
+        .engagement-count { font-variant-numeric: tabular-nums; }
+        .share-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+        .engagement-status { min-height: 1.5rem; margin: 0.5rem 0 0; color: var(--muted); font-size: 0.9rem; }
+        .engagement-status[data-state="error"] { color: #b91c1c; }
+        .comments-section {
+            margin-top: 1.5rem;
+            padding: clamp(1.1rem, 3vw, 2rem);
+            background: var(--paper);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+            scroll-margin-top: 1rem;
+        }
+        .comments-section h2 { margin: 0 0 1rem; color: var(--navy); font-size: 1.35rem; }
+        .comment-form { display: grid; gap: 0.65rem; margin-bottom: 1.25rem; }
+        .comment-form label { font-weight: 700; }
+        .comment-form textarea {
+            width: 100%;
+            min-height: 105px;
+            padding: 0.75rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            font: inherit;
+            resize: vertical;
+        }
+        .comment-form textarea:focus { outline: 3px solid #bae6fd; border-color: var(--sky); }
+        .comment-submit {
+            justify-self: start;
+            min-height: 40px;
+            padding: 0.55rem 0.9rem;
+            border: 0;
+            border-radius: 7px;
+            color: #fff;
+            background: var(--sky);
+            font: 700 0.9rem/1.2 Inter, sans-serif;
+            cursor: pointer;
+        }
+        .comment-submit:hover { background: #0369a1; }
+        .comment-submit:disabled { cursor: wait; opacity: 0.65; }
+        .comment-sign-in { margin: 0 0 1rem; color: var(--muted); }
+        .comment-sign-in a { color: var(--navy); font-weight: 700; }
+        .comment-list { display: grid; gap: 0.85rem; }
+        .comment-item { padding: 0.9rem; border: 1px solid var(--border); border-radius: 8px; background: #f8fafc; }
+        .comment-item-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+        .comment-author { color: var(--navy); font-weight: 800; }
+        .comment-date { color: var(--muted); font-size: 0.82rem; }
+        .comment-body { margin: 0.55rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .comment-delete { min-height: 32px; padding: 0.35rem 0.55rem; color: #b91c1c; font-size: 0.78rem; }
         .data-status { color: var(--muted); font-size: 0.95rem; }
         .data-status[data-state="error"] { color: #b91c1c; }
         .reader-gate {
@@ -210,8 +288,40 @@
                             <a id="readerGateAction" href="index.html?signup=1">Sign In / Sign Up</a>
                         </section>
                     </div>
+                    <div class="engagement-bar" role="group" aria-label="Article engagement">
+                        <button class="engagement-button" type="button" id="likeButton" aria-label="Like this article" aria-pressed="false">
+                            <span aria-hidden="true">♡</span><span>Like</span>
+                            <span class="engagement-count" id="likeCount">0</span>
+                        </button>
+                        <button class="engagement-button" type="button" id="commentButton" aria-controls="commentsSection">
+                            <span aria-hidden="true">▤</span><span>Comment</span>
+                            <span class="engagement-count" id="commentCount">0</span>
+                        </button>
+                        <button class="engagement-button" type="button" id="shareButton">
+                            <span aria-hidden="true">↗</span><span>Share</span>
+                        </button>
+                    </div>
+                    <div class="share-actions" aria-label="Share options">
+                        <a class="share-link" id="whatsappShare" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                        <a class="share-link" id="xShare" target="_blank" rel="noopener noreferrer">Share on X</a>
+                    </div>
+                    <p class="engagement-status" id="engagementStatus" role="status" aria-live="polite"></p>
                 </div>
             </article>
+            <section class="comments-section" id="commentsSection" aria-labelledby="commentsHeading" hidden>
+                <h2 id="commentsHeading">Comments <span id="commentsHeadingCount">(0)</span></h2>
+                <form class="comment-form" id="commentForm" hidden>
+                    <label for="commentBody">Add a comment</label>
+                    <textarea id="commentBody" maxlength="5000" required placeholder="Join the conversation…"></textarea>
+                    <button class="comment-submit" id="commentSubmit" type="submit">Post comment</button>
+                </form>
+                <p class="comment-sign-in" id="commentSignIn" hidden>
+                    <a href="index.html?signup=1">Sign in</a> to join the conversation.
+                </p>
+                <div class="comment-list" id="commentList" aria-live="polite">
+                    <p class="data-status">Loading comments…</p>
+                </div>
+            </section>
             <section class="related-section" id="relatedSection" hidden>
                 <h2>More from this section</h2>
                 <div class="related-grid" id="relatedStories"></div>
