@@ -1,6 +1,7 @@
-(() => {
+(async () => {
     'use strict';
 
+    await (window.skyNationSupabaseReady || Promise.resolve());
     const client = window.skyNationSupabase;
     const $ = (selector) => document.querySelector(selector);
     const loginPanel = $('#loginPanel');
@@ -22,7 +23,7 @@
     let adminUser = null;
     let mfaFactorId = null;
     const networkErrorMessage = 'Network error, please refresh.';
-    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|could not choose the best candidate function|failed to send (?:a )?request to the edge function|supabase is unreachable|database is unreachable|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
+    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|could not choose the best candidate function|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
 
     const normalizeUserMessage = (message) => {
         const text = String(message || '');
@@ -75,7 +76,7 @@
     };
 
     const requireClient = () => {
-        if (!client) throw new Error('Supabase could not be initialized. Check the SDK and client scripts.');
+        if (!client) throw new Error(networkErrorMessage);
     };
 
     const requireAdmin = () => {
@@ -265,7 +266,7 @@
             .order('created_at', { ascending: false })
             .limit(100);
         if (error) throw error;
-        if (!Array.isArray(data)) throw new Error('Supabase returned an invalid articles response.');
+        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         renderArticles(data);
         setStatus(articleStatus, '', '');
     };
@@ -277,7 +278,7 @@
             .order('created_at', { ascending: false })
             .limit(100);
         if (error) throw error;
-        if (!Array.isArray(data)) throw new Error('Supabase returned an invalid topics response.');
+        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         renderTopics(data);
         setStatus(topicsStatus, '', '');
     };
@@ -289,7 +290,7 @@
             .order('created_at', { ascending: false })
             .limit(100);
         if (error) throw error;
-        if (!Array.isArray(data)) throw new Error('Supabase returned an invalid advertisements response.');
+        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         renderAds(data);
         setStatus(adsStatus, '', '');
     };
@@ -347,7 +348,7 @@
             .order('created_at', { ascending: false })
             .limit(100);
         if (error) throw error;
-        if (!Array.isArray(data)) throw new Error('Supabase returned an invalid subscriptions response.');
+        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         renderSubscriptions(data);
         setStatus(subscriptionsStatus, '', '');
     };
@@ -438,7 +439,7 @@
             .order('created_at', { ascending: false })
             .limit(100);
         if (error) throw error;
-        if (!Array.isArray(data)) throw new Error('Supabase returned an invalid story submissions response.');
+        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         const { data: registrations, error: registrationError } = await client
             .from('story_submissions')
             .select('user_id')
@@ -1044,7 +1045,7 @@
     }
 
     if (!client) {
-        setStatus(loginStatus, 'Supabase could not be initialized. Check the SDK and client scripts.', 'error');
+        setStatus(loginStatus, networkErrorMessage, 'error');
     } else {
         verifyAdminSession().catch((error) => {
             adminUser = null;
@@ -1053,4 +1054,10 @@
             console.error('Admin verification failed:', error);
         });
     }
-})();
+})().catch(() => {
+    const status = document.querySelector('#adminLoginStatus');
+    if (status) {
+        status.textContent = 'Network error, please refresh.';
+        status.dataset.state = 'error';
+    }
+});

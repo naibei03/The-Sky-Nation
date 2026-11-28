@@ -1,6 +1,7 @@
-(() => {
+(async () => {
     'use strict';
 
+    await (window.skyNationSupabaseReady || Promise.resolve());
     const client = window.skyNationSupabase;
     const $ = (selector) => document.querySelector(selector);
     const status = $('#articleStatus');
@@ -24,7 +25,7 @@
     let articleViewCounted = false;
     let engagementRequestId = 0;
     const networkErrorMessage = 'Network error, please refresh.';
-    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|could not choose the best candidate function|failed to send (?:a )?request to the edge function|supabase is unreachable|database is unreachable|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
+    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|could not choose the best candidate function|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
 
     const normalizeUserMessage = (message) => {
         const text = String(message || '');
@@ -288,7 +289,7 @@
         if (commentsResult.status === 'fulfilled' && !commentsResult.value.error) {
             const comments = commentsResult.value.data;
             if (!Array.isArray(comments)) {
-                errors.push('Comments could not be loaded: Supabase returned an invalid response.');
+                errors.push(`Comments could not be loaded: ${networkErrorMessage}`);
             } else {
                 $('#commentCount').textContent = String(comments.length);
                 $('#commentsHeadingCount').textContent = `(${comments.length})`;
@@ -458,14 +459,14 @@
             .order('created_at', { ascending: false })
             .limit(5);
         if (error) throw error;
-        if (!Array.isArray(data)) throw new Error('Supabase returned an invalid trending response.');
+        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         renderTrending(data);
     };
 
     const loadRelated = async (article) => {
         const { data, error } = await client.rpc('get_public_article_previews');
         if (error) throw error;
-        if (!Array.isArray(data)) throw new Error('Supabase returned an invalid related-articles response.');
+        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         const relatedStories = $('#relatedStories');
         relatedStories.replaceChildren();
         const relatedItems = data.filter((item) =>
@@ -622,7 +623,7 @@
     };
 
     const loadArticle = async () => {
-        if (!client) throw new Error('Supabase client is unavailable. Check the SDK and client configuration scripts.');
+        if (!client) throw new Error(networkErrorMessage);
         const id = new URLSearchParams(window.location.search).get('id');
         if (!id) throw new Error('No article ID was provided in the link.');
 
@@ -658,7 +659,7 @@
 
     $('#year').textContent = String(new Date().getFullYear());
     if (!client) {
-        setStatus('Supabase could not be initialized. Check the SDK and client configuration scripts.', true);
+        setStatus(networkErrorMessage, true);
     } else {
         $('#likeButton').addEventListener('click', toggleLike);
         $('#commentButton').addEventListener('click', () => {
@@ -695,4 +696,11 @@
             console.error('Loading trending stories failed:', error);
         });
     }
-})();
+})().catch(() => {
+    const status = document.querySelector('#articleStatus');
+    if (status) {
+        status.textContent = 'Network error, please refresh.';
+        status.hidden = false;
+        status.dataset.state = 'error';
+    }
+});

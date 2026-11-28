@@ -1,6 +1,7 @@
-(() => {
+(async () => {
     'use strict';
 
+    await (window.skyNationSupabaseReady || Promise.resolve());
     const client = window.skyNationSupabase;
     const $ = (selector, context = document) => context.querySelector(selector);
     const $$ = (selector, context = document) => Array.from(context.querySelectorAll(selector));
@@ -52,7 +53,7 @@
     let accountAccessRequestId = 0;
     let promptedSubscriptionUserId = null;
     const networkErrorMessage = 'Network error, please refresh.';
-    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|could not choose the best candidate function|failed to send (?:a )?request to the edge function|supabase is unreachable|database is unreachable|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
+    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|could not choose the best candidate function|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
 
     const normalizeUserMessage = (message) => {
         const text = String(message || '');
@@ -486,11 +487,11 @@
     };
 
     const loadArticles = async (silent = false) => {
-        if (!client) throw new Error('Supabase client is unavailable.');
+        if (!client) throw new Error(networkErrorMessage);
         if (!silent) showStatus(homepageStatus, 'Loading the latest articles…', false);
         const { data, error } = await client.rpc('get_public_article_previews');
         if (error) throw error;
-        if (!Array.isArray(data)) throw new Error('Supabase returned an invalid articles response.');
+        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         articles = data;
         const filteredArticles = activeCategory === 'all'
             ? articles
@@ -546,7 +547,7 @@
     };
 
     const loadTrending = async () => {
-        if (!client) throw new Error('Supabase client is unavailable.');
+        if (!client) throw new Error(networkErrorMessage);
         const { data, error } = await client
             .from('articles')
             .select('id,title,views,created_at')
@@ -554,24 +555,24 @@
             .order('created_at', { ascending: false })
             .limit(5);
         if (error) throw error;
-        if (!Array.isArray(data)) throw new Error('Supabase returned an invalid trending response.');
+        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         renderTrending(data);
     };
 
     const loadTopics = async () => {
-        if (!client) throw new Error('Supabase client is unavailable.');
+        if (!client) throw new Error(networkErrorMessage);
         const { data, error } = await client
             .from('topics')
             .select('id,title,body,created_at')
             .order('created_at', { ascending: false })
             .limit(5);
         if (error) throw error;
-        if (!Array.isArray(data)) throw new Error('Supabase returned an invalid topics response.');
+        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         renderTopics(data);
     };
 
     const loadAds = async () => {
-        if (!client) throw new Error('Supabase client is unavailable.');
+        if (!client) throw new Error(networkErrorMessage);
         const { data, error } = await client
             .from('ads')
             .select('id,title,target_url,image_url,body,is_active,created_at')
@@ -579,7 +580,7 @@
             .order('created_at', { ascending: false })
             .limit(5);
         if (error) throw error;
-        if (!Array.isArray(data)) throw new Error('Supabase returned an invalid advertisements response.');
+        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         renderAds(data);
     };
 
@@ -643,7 +644,7 @@
     };
 
     const requireClient = () => {
-        if (!client) throw new Error('Supabase could not be initialized. Check the SDK and client configuration scripts.');
+        if (!client) throw new Error(networkErrorMessage);
     };
 
     const errorMessage = (error) => {
@@ -729,7 +730,7 @@
         articleContainer.replaceChildren(makeElement('p', 'Loading the latest articles…', 'data-status'));
 
         if (!client) {
-            showStatus(homepageStatus, 'The Supabase client could not load. Check your connection and reload.', true);
+            showStatus(homepageStatus, networkErrorMessage, true);
             renderArticles([]);
             renderTrending([]);
             renderTopics([]);
@@ -838,7 +839,7 @@
                     })
                     : await client.auth.signInWithPassword({ email, password });
                 if (result.error) throw result.error;
-                if (!result.data.user) throw new Error('Supabase did not return an account for this request.');
+                if (!result.data.user) throw new Error(networkErrorMessage);
                 if (!result.data.user.email_confirmed_at) {
                     if (result.data.session) {
                         const { error: signOutError } = await client.auth.signOut();
@@ -937,7 +938,7 @@
             } catch (error) {
                 const detail = errorMessage(error);
                 const deliveryHint = /sending recovery email/i.test(detail)
-                    ? ' Check the Supabase Auth SMTP/email provider configuration and email logs, then retry.'
+                    ? ` ${networkErrorMessage}`
                     : '';
                 message.textContent = normalizeUserMessage(`Password reset failed: ${detail}.${deliveryHint}`);
                 message.hidden = false;
@@ -1434,4 +1435,11 @@
             openModal(modals.subscribe);
         }
     });
-})();
+})().catch(() => {
+    const status = document.querySelector('#homepageStatus');
+    if (status) {
+        status.textContent = 'Network error, please refresh.';
+        status.hidden = false;
+        status.dataset.state = 'error';
+    }
+});

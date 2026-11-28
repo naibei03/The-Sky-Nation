@@ -253,7 +253,52 @@
             .story-image { aspect-ratio: 16 / 9; }
         }
     </style>
-    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
+    <script>
+        (() => {
+            const sources = [
+                'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js',
+                'https://unpkg.com/@supabase/supabase-js@2.119.2/dist/umd/supabase.js'
+            ];
+            const integrity = 'sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ';
+            window.supabaseSdkReady = new Promise((resolve, reject) => {
+                const loadSource = (index) => {
+                    if (index >= sources.length) {
+                        reject(new Error('Network error, please refresh.'));
+                        return;
+                    }
+                    const script = document.createElement('script');
+                    let settled = false;
+                    let timeoutId;
+                    const tryFallback = () => {
+                        if (settled) return;
+                        settled = true;
+                        window.clearTimeout(timeoutId);
+                        script.remove();
+                        loadSource(index + 1);
+                    };
+                    script.src = sources[index];
+                    script.integrity = integrity;
+                    script.crossOrigin = 'anonymous';
+                    script.async = true;
+                    script.onload = () => {
+                        if (settled) return;
+                        settled = true;
+                        window.clearTimeout(timeoutId);
+                        if (window.supabase && typeof window.supabase.createClient === 'function') {
+                            resolve();
+                        } else {
+                            script.remove();
+                            loadSource(index + 1);
+                        }
+                    };
+                    script.onerror = tryFallback;
+                    timeoutId = window.setTimeout(tryFallback, 5000);
+                    document.head.appendChild(script);
+                };
+                loadSource(0);
+            });
+        })();
+    </script>
     <script defer src="./supabase-client.js"></script>
     <script defer src="./article.js"></script>
 </head>

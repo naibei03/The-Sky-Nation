@@ -1,10 +1,6 @@
 (() => {
     'use strict';
 
-    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
-        throw new Error('Supabase JS did not load. Check the jsDelivr SDK script.');
-    }
-
     const SUPABASE_URL = 'https://ayzktzyklovilgvpiyhr.supabase.co';
     const publishableKey = 'sb_publishable_cJA5PcOVoMRGkjsHGcMXTQ_meu2jgn-';
     const requestTimeoutMs = 15000;
@@ -24,7 +20,7 @@
         return window.fetch(input, { ...init, signal: controller.signal })
             .catch((error) => {
                 if (timedOut) {
-                    throw new Error(`Supabase request timed out after ${requestTimeoutMs / 1000} seconds. Verify the project URL and network/DNS access.`);
+                    throw new Error('Network error, please refresh.');
                 }
                 throw error;
             })
@@ -34,14 +30,21 @@
             });
     };
 
-    window.skyNationSupabase = window.supabase.createClient(SUPABASE_URL, publishableKey, {
-        global: {
-            fetch: fetchWithTimeout
-        },
-        auth: {
-            persistSession: true,
-            autoRefreshToken: true,
-            detectSessionInUrl: true
+    window.skyNationSupabaseReady = (window.supabaseSdkReady || Promise.resolve()).then(() => {
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+            throw new Error('Network error, please refresh.');
         }
+
+        window.skyNationSupabase = window.supabase.createClient(SUPABASE_URL, publishableKey, {
+            global: {
+                fetch: fetchWithTimeout
+            },
+            auth: {
+                persistSession: true,
+                autoRefreshToken: true,
+                detectSessionInUrl: true
+            }
+        });
+        return window.skyNationSupabase;
     });
 })();
