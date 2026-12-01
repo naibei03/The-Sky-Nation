@@ -1,17 +1,29 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>The Sky Nation</title>
-  <script>
-    const path = window.location.pathname;
-    if (path.startsWith('/article/')) {
-      const slug = path.replace('/article/', '').replace(/\/$/, '');
-      window.location.replace('/article?slug=' + encodeURIComponent(slug));
-    } else {
-      window.location.replace('/');
-    }
-  </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Page Not Found | The Sky Nation</title>
+    <script>
+        (() => {
+            const match = window.location.pathname.match(/^\/article\/([^/]+)\/?$/);
+            if (!match) return;
+
+            let slug;
+            try {
+                slug = decodeURIComponent(match[1]);
+            } catch (error) {
+                slug = match[1];
+            }
+            window.location.replace(`/article.html?slug=${encodeURIComponent(slug)}`);
+        })();
+    </script>
 </head>
-<body></body>
+<body>
+    <main>
+        <h1>Page not found</h1>
+        <p>The page you requested could not be found.</p>
+        <a href="/">Return to The Sky Nation</a>
+    </main>
+</body>
 </html>

@@ -292,7 +292,17 @@
         document.body.style.overflow = '';
     };
 
-    const articleUrl = (id) => `article.html?id=${encodeURIComponent(String(id))}`;
+    const articleSlug = (article) => {
+        const titleSlug = String(article && article.title || '')
+            .normalize('NFKD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+        return titleSlug || `article-${String(article && article.id || '')}`;
+    };
+
+    const articleUrl = (article) => `/article/${encodeURIComponent(articleSlug(article))}`;
 
     const safeImageUrl = (value) => {
         if (!value) return null;
@@ -386,7 +396,7 @@
         body.append(makeElement('p', article.preview || 'Read the full story for more details.'));
 
         const readMore = makeElement('a', 'Read more', 'read-more');
-        readMore.href = articleUrl(article.id);
+        readMore.href = articleUrl(article);
         body.append(readMore);
         return card;
     };
@@ -420,7 +430,7 @@
         items.forEach((article) => {
             const item = document.createElement('li');
             const link = makeElement('a', article.title || 'Untitled story');
-            link.href = articleUrl(article.id);
+            link.href = articleUrl(article);
             item.append(link);
             trendingList.append(item);
         });
@@ -513,7 +523,7 @@
                     const item = copyIndex === 0
                         ? makeElement('a', article.title || 'Breaking update')
                         : makeElement('span', article.title || 'Breaking update');
-                    if (copyIndex === 0) item.href = articleUrl(article.id);
+                    if (copyIndex === 0) item.href = articleUrl(article);
                     group.append(item);
                     track.append(group);
 
@@ -1038,7 +1048,9 @@
                     );
                     submitButton.textContent = 'Waiting for payment…';
 
-                    while (true) {
+                    let paymentAttempts = 0;
+                    while (paymentAttempts < 40) {
+                        paymentAttempts += 1;
                         await new Promise((resolve) => window.setTimeout(resolve, 3000));
                         const { data: verification, error: verificationError } = await client.functions.invoke('hyper-api', {
                             body: { action: 'verify', reference: payment.reference }
@@ -1070,6 +1082,12 @@
                             return;
                         }
                     }
+                    showInlineMessage(
+                        subscriptionMessage,
+                        'Payment confirmation is still pending. Keep this page open and try verifying again shortly.',
+                        true
+                    );
+                    return;
                 }
 
                 const { data: pendingRows, error: pendingError } = await client

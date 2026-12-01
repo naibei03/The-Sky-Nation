@@ -185,7 +185,17 @@
         return match ? match[0].trim() : firstParagraph;
     };
 
-    const articleUrl = (id) => `article.html?id=${encodeURIComponent(String(id))}`;
+    const articleSlug = (article) => {
+        const titleSlug = String(article && article.title || '')
+            .normalize('NFKD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+        return titleSlug || `article-${String(article && article.id || '')}`;
+    };
+
+    const articleUrl = (article) => `/article/${encodeURIComponent(articleSlug(article))}`;
 
     const setEngagementStatus = (message, isError = false) => {
         const statusElement = $('#engagementStatus');
@@ -406,7 +416,7 @@
     };
 
     const shareArticle = async () => {
-        const url = new URL(articleUrl(currentArticle.id), window.location.href).href;
+        const url = new URL(articleUrl(currentArticle), window.location.href).href;
         const title = currentArticle.title || 'The Sky Nation article';
         if (typeof navigator.share === 'function' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
             try {
@@ -429,7 +439,7 @@
     };
 
     const configureShareLinks = () => {
-        const url = new URL(articleUrl(currentArticle.id), window.location.href).href;
+        const url = new URL(articleUrl(currentArticle), window.location.href).href;
         const title = currentArticle.title || 'The Sky Nation article';
         const shareText = `${title} ${url}`;
         $('#whatsappShare').href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
@@ -445,7 +455,7 @@
         articles.forEach((article) => {
             const item = document.createElement('li');
             const link = makeElement('a', article.title || 'Untitled story');
-            link.href = articleUrl(article.id);
+            link.href = articleUrl(article);
             item.append(link);
             trendingList.append(item);
         });
@@ -479,7 +489,7 @@
             card.className = 'related-card';
             const title = makeElement('h3');
             const link = makeElement('a', item.title || 'Untitled story');
-            link.href = articleUrl(item.id);
+            link.href = articleUrl(item);
             title.append(link);
             card.append(title);
             const excerpt = String(item.preview || '').trim();
@@ -624,18 +634,59 @@
 
     const loadArticle = async () => {
         if (!client) throw new Error(networkErrorMessage);
-        const id = new URLSearchParams(window.location.search).get('id');
-        if (!id) throw new Error('No article ID was provided in the link.');
+        const params = new URLSearchParams(window.location.search);
+        const id = params.get('id');
+        const pathMatch = window.location.pathname.match(/^\/article\/([^/]+)\/?$/);
+        let slug = params.get('slug');
+        if (!slug && pathMatch) {
+            try {
+                slug = decodeURIComponent(pathMatch[1]);
+            } catch (error) {
+                slug = pathMatch[1];
+            }
+        }
+        if (slug) slug = slug.toLowerCase();
+        if (!id && !slug) throw new Error('No article ID or headline slug was provided in the link.');
 
-        const { data: previews, error: previewError } = await client.rpc(
-            'get_public_article_previews',
-            { p_article_id: id }
-        );
-        if (previewError) throw previewError;
+        let previews;
+        if (id) {
+            const { data, error } = await client.rpc(
+                'get_public_article_previews',
+                { p_article_id: id }
+            );
+            if (error) throw error;
+            previews = data;
+        } else {
+            let offset = 0;
+            const pageSize = 500;
+            let matchingArticle = null;
+            while (!matchingArticle) {
+                const { data, error } = await client
+                    .from('articles')
+                    .select('id,title')
+                    .order('created_at', { ascending: false })
+                    .range(offset, offset + pageSize - 1);
+                if (error) throw error;
+                if (!Array.isArray(data)) throw new Error(networkErrorMessage);
+                matchingArticle = data.find((article) => articleSlug(article) === slug) || null;
+                if (matchingArticle || data.length < pageSize) break;
+                offset += pageSize;
+            }
+            if (!matchingArticle) {
+                throw new Error('This article could not be found or is no longer available.');
+            }
+            const { data, error } = await client.rpc(
+                'get_public_article_previews',
+                { p_article_id: String(matchingArticle.id) }
+            );
+            if (error) throw error;
+            previews = data;
+        }
         if (!Array.isArray(previews) || !previews.length) {
             throw new Error('This article could not be found or is no longer available.');
         }
         currentArticle = previews[0];
+        window.history.replaceState(null, '', articleUrl(currentArticle));
         articlePreview = String(currentArticle.preview || '');
         $('#commentsSection').hidden = false;
         configureShareLinks();
