@@ -732,7 +732,7 @@
         openModal(modals.storySubmission);
     };
 
-    document.addEventListener('DOMContentLoaded', () => {
+    const initializePage = () => {
         $('#year').textContent = String(new Date().getFullYear());
         Object.values(modals).forEach((modal) => {
             if (modal) modal.setAttribute('aria-hidden', 'true');
@@ -1452,7 +1452,13 @@
         } else if (pageQuery.get('subscribe') === '1') {
             openModal(modals.subscribe);
         }
-    });
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initializePage, { once: true });
+    } else {
+        initializePage();
+    }
 })().catch(() => {
     const status = document.querySelector('#homepageStatus');
     if (status) {
