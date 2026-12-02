@@ -21,6 +21,7 @@
     const currentCategory = $('#currentCategory');
     const loginButton = $('#loginBtn');
     const signUpButton = $('#signUpBtn');
+    const adminPortalLink = $('#adminPortalLink');
     const accountStatusBadge = $('#accountStatusBadge');
     const accountStatusText = $('#accountStatusText');
     const accountStatusVerified = $('#accountStatusVerified');
@@ -184,6 +185,9 @@
 
     const updateAccountStatusBadge = async (user, knownAccess) => {
         const requestId = ++accountStatusRequestId;
+        if (adminPortalLink) {
+            adminPortalLink.hidden = String(user && user.email || '').trim().toLowerCase() !== 'naibeisamwel19@gmail.com';
+        }
         if (!accountStatusBadge || !accountStatusText) return;
         if (!user) {
             accountStatusBadge.hidden = true;
