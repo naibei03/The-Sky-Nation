@@ -335,6 +335,11 @@
                             <label for="articleContent">Article text / video summary</label>
                             <textarea id="articleContent" maxlength="50000" required></textarea>
                         </div>
+                        <div class="field full">
+                            <label for="inlineArticleImage">Insert an image into the article</label>
+                            <input id="inlineArticleImage" type="file" accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif">
+                            <small>Place the cursor in the article text where the image should go, then choose a JPEG, PNG, WebP, or AVIF image up to 8 MB. It will be inserted between paragraphs.</small>
+                        </div>
                         <label class="checkbox-field field full">
                             <span><input id="articleBreaking" type="checkbox"> Mark as breaking news</span>
                         </label>

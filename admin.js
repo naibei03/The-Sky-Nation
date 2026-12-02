@@ -28,8 +28,8 @@
     let lastActivityResetAt = 0;
     let articlesById = new Map();
     let editingArticle = null;
-    const inactivityMessage = 'Signed out due to 4 minutes of inactivity. Please log in again.';
-    const inactivityTimeoutMs = 240000;
+    const inactivityMessage = 'Signed out due to 50 minutes of inactivity. Please log in again.';
+    const inactivityTimeoutMs = 50 * 60 * 1000;
     const networkErrorMessage = 'Network error, please refresh.';
     const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
 
@@ -95,6 +95,32 @@
         if (inactivityTimerId !== null) window.clearTimeout(inactivityTimerId);
         inactivityTimerId = null;
     };
+    const pendingInlineImageUploads = new Map();
+
+    const cleanupPendingInlineImages = async (keepUrls = []) => {
+        const keep = new Set(keepUrls);
+        const unusedEntries = [...pendingInlineImageUploads.entries()]
+            .filter(([url]) => !keep.has(url));
+        if (!unusedEntries.length) return;
+        const paths = unusedEntries.map(([, path]) => path);
+        const { error } = await client.storage.from('article-images').remove(paths);
+        if (error) throw error;
+        unusedEntries.forEach(([url]) => pendingInlineImageUploads.delete(url));
+    };
+
+    const finalizePendingInlineImages = async (content) => {
+        const retainedUrls = [...pendingInlineImageUploads.keys()]
+            .filter((url) => content.includes(url));
+        let warning = null;
+        try {
+            await cleanupPendingInlineImages(retainedUrls);
+        } catch (error) {
+            warning = `Unused inline image cleanup failed: ${errorMessage(error)}`;
+            console.error('Cleaning up unused inline article images failed:', error);
+        }
+        pendingInlineImageUploads.clear();
+        return warning;
+    };
 
     const signOutForInactivity = async () => {
         if (!adminUser) return;
@@ -117,6 +143,10 @@
     const resetInactivityTimer = () => {
         if (!adminUser || adminPanel.hidden) return;
         const now = Date.now();
+        if (lastActivityResetAt && now - lastActivityResetAt >= inactivityTimeoutMs) {
+            signOutForInactivity();
+            return;
+        }
         if (now - lastActivityResetAt < 1000 && inactivityTimerId !== null) return;
         lastActivityResetAt = now;
         stopInactivityTimer();
@@ -226,6 +256,7 @@
         const videoUrl = $('#videoUrl');
         videoUrlField.hidden = !isVideo;
         videoUrl.required = isVideo;
+        $('#inlineArticleImage').closest('.field').hidden = isVideo;
         $('#articleImageLabel').textContent = isVideo ? 'Video thumbnail' : 'Article image';
         publishButton.textContent = editingArticle
             ? 'Save changes'
@@ -913,7 +944,14 @@
         $('#articleForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
-    const cancelArticleEdit = () => {
+    const cancelArticleEdit = async () => {
+        let cleanupWarning = null;
+        try {
+            await cleanupPendingInlineImages();
+        } catch (error) {
+            cleanupWarning = `Edit cancelled, but an unused inline image could not be removed: ${errorMessage(error)}`;
+            console.error('Cleaning up an unused inline article image failed:', error);
+        }
         const savedWebhook = webhookInput.value;
         $('#articleForm').reset();
         webhookInput.value = savedWebhook;
@@ -926,7 +964,69 @@
         $('#postPublishShareActions').hidden = true;
         updatePublicationType();
         if (adminUser && adminUser.email) $('#articleAuthor').value = adminUser.email;
-        setStatus(publishStatus, 'Edit cancelled.', '');
+        setStatus(publishStatus, cleanupWarning || 'Edit cancelled.', cleanupWarning ? 'error' : '');
+    };
+
+    const insertInlineArticleImage = async (event) => {
+        const input = event.currentTarget;
+        const file = input.files[0] || null;
+        if (!file) return;
+        let uploadedPath = null;
+        let inserted = false;
+        try {
+            requireClient();
+            requireAdmin();
+            if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)) {
+                throw new Error('Choose a JPEG, PNG, WebP, or AVIF image.');
+            }
+            if (file.size > 8 * 1024 * 1024) {
+                throw new Error('The image must be 8 MB or smaller.');
+            }
+            const extension = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : 'img';
+            uploadedPath = `${adminUser.id}/${crypto.randomUUID()}.${extension.replace(/[^a-z0-9]/g, '') || 'img'}`;
+            const { error: uploadError } = await client.storage
+                .from('article-images')
+                .upload(uploadedPath, file, {
+                    cacheControl: '3600',
+                    contentType: file.type,
+                    upsert: false
+                });
+            if (uploadError) throw uploadError;
+
+            const imageUrl = client.storage.from('article-images').getPublicUrl(uploadedPath).data.publicUrl;
+            if (!safeHttpUrl(imageUrl)) throw new Error('The uploaded image URL is invalid.');
+            const altText = file.name
+                .replace(/\.[^.]+$/, '')
+                .replace(/[\[\]()\\\r\n]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim() || 'Article image';
+            const marker = `\n\n![${altText}](${imageUrl})\n\n`;
+            const textarea = $('#articleContent');
+            const start = textarea.selectionStart;
+            const end = textarea.selectionEnd;
+            if (textarea.value.length - (end - start) + marker.length > textarea.maxLength) {
+                throw new Error('There is not enough room in the article text to insert this image.');
+            }
+            textarea.setRangeText(marker, start, end, 'end');
+            textarea.focus();
+            pendingInlineImageUploads.set(imageUrl, uploadedPath);
+            inserted = true;
+            setStatus(publishStatus, 'Image uploaded and inserted into the article text.', 'success');
+        } catch (error) {
+            let message = `Inline image could not be added: ${errorMessage(error)}`;
+            if (uploadedPath && !inserted) {
+                try {
+                    const { error: cleanupError } = await client.storage.from('article-images').remove([uploadedPath]);
+                    if (cleanupError) message += ` Cleanup failed: ${errorMessage(cleanupError)}`;
+                } catch (cleanupError) {
+                    message += ` Cleanup failed: ${errorMessage(cleanupError)}`;
+                }
+            }
+            setStatus(publishStatus, message, 'error');
+            console.error('Inserting an inline article image failed:', error);
+        } finally {
+            input.value = '';
+        }
     };
 
     const handlePublish = async (event) => {
@@ -979,6 +1079,7 @@
         const category = $('#articleCategory').value.trim();
         const targets = shouldDistribute ? getShareTargets(type) : [];
         const isPremium = $('#articlePremium').checked;
+        let inlineImageCleanupWarning = null;
         $('#postPublishShareActions').hidden = true;
         setStatus(publishStatus, isEditing ? 'Saving story changes…' : `Publishing ${type}…`, '');
         try {
@@ -1022,6 +1123,7 @@
                 if (!article) throw new Error('The updated story could not be confirmed.');
                 articleSaved = true;
                 publishedArticle = article;
+                inlineImageCleanupWarning = await finalizePendingInlineImages(articleSummary);
                 editingArticle = {
                     ...editingArticle,
                     ...articleValues,
@@ -1055,11 +1157,13 @@
                     });
                     if (premiumError) throw premiumError;
                 }
+                inlineImageCleanupWarning = await finalizePendingInlineImages(articleSummary);
             }
             uploadedPath = null;
         } catch (error) {
             if (articleSaved) {
-                setStatus(publishStatus, `Story was updated, but premium access could not be synchronized: ${errorMessage(error)}`, 'error');
+                const cleanupNote = inlineImageCleanupWarning ? ` ${inlineImageCleanupWarning}` : '';
+                setStatus(publishStatus, `Story was updated, but premium access could not be synchronized: ${errorMessage(error)}.${cleanupNote}`, 'error');
                 try {
                     await loadArticles();
                     if (statusChanged) await loadAdminOverview();
@@ -1097,7 +1201,7 @@
         }
 
         if (isEditing) {
-            cancelArticleEdit();
+            await cancelArticleEdit();
         } else {
             const savedWebhook = webhookInput.value;
             $('#articleForm').reset();
@@ -1116,6 +1220,9 @@
                     : 'Story updated successfully.',
                 'success'
             );
+        }
+        if (inlineImageCleanupWarning) {
+            setStatus(publishStatus, `Story saved. ${inlineImageCleanupWarning}`, 'error');
         }
 
         if (shouldDistribute) {
@@ -1498,7 +1605,10 @@
     $('#year').textContent = String(new Date().getFullYear());
     $('#adminLoginForm').addEventListener('submit', handleLogin);
     $('#articleForm').addEventListener('submit', handlePublish);
-    $('#cancelArticleEditButton').addEventListener('click', cancelArticleEdit);
+    $('#cancelArticleEditButton').addEventListener('click', () => {
+        cancelArticleEdit();
+    });
+    $('#inlineArticleImage').addEventListener('change', insertInlineArticleImage);
     $('#publicationType').addEventListener('change', updatePublicationType);
     webhookInput.addEventListener('change', () => {
         try {
@@ -1580,6 +1690,9 @@
     });
     ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart'].forEach((eventName) => {
         window.addEventListener(eventName, resetInactivityTimer, { passive: true });
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) resetInactivityTimer();
     });
     $('#mfaSignOut').addEventListener('click', async () => {
         try {

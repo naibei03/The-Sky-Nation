@@ -174,16 +174,17 @@
 
     const firstSentence = (value) => {
         const firstParagraph = String(value || '')
-            .split(/\r?\n\s*\r?\n/)[0]
-            .trim()
-            .replace(/\s+/g, ' ');
-        if (!firstParagraph) return '';
+            .split(/\r?\n\s*\r?\n/)
+            .map((paragraph) => paragraph.trim())
+            .find((paragraph) => paragraph && !/^!\[[^\]\r\n]*\]\([^) \r\n]+\)$/.test(paragraph));
+        const normalizedParagraph = String(firstParagraph || '').replace(/\s+/g, ' ');
+        if (!normalizedParagraph) return '';
         if (typeof Intl.Segmenter === 'function') {
-            const segments = Array.from(new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(firstParagraph));
+            const segments = Array.from(new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(normalizedParagraph));
             if (segments.length) return segments[0].segment.trim();
         }
-        const match = firstParagraph.match(/^.*?[.!?](?:["'”’)\]]*)(?=\s|$)/);
-        return match ? match[0].trim() : firstParagraph;
+        const match = normalizedParagraph.match(/^.*?[.!?](?:["'”’)\]]*)(?=\s|$)/);
+        return match ? match[0].trim() : normalizedParagraph;
     };
 
     const articleSlug = (article) => {
@@ -669,7 +670,21 @@
                 .split(/\r?\n\s*\n/)
                 .map((paragraph) => paragraph.trim())
                 .filter(Boolean);
-            paragraphs.forEach((paragraph) => content.append(makeElement('p', paragraph)));
+            paragraphs.forEach((paragraph) => {
+                const imageMatch = paragraph.match(/^!\[([^\]\r\n]*)\]\(([^)\s]+)\)$/);
+                const imageUrl = imageMatch ? safeImageUrl(imageMatch[2]) : null;
+                if (imageMatch && imageUrl) {
+                    const figure = makeElement('figure', undefined, 'story-inline-image');
+                    const image = document.createElement('img');
+                    image.src = imageUrl;
+                    image.alt = imageMatch[1] || 'Article image';
+                    image.loading = 'lazy';
+                    figure.append(image);
+                    content.append(figure);
+                    return;
+                }
+                content.append(makeElement('p', paragraph));
+            });
             if (!paragraphs.length) content.append(makeElement('p', 'No article text has been published.'));
             readerGate.hidden = true;
             fullArticleDisplayed = true;
