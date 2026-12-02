@@ -274,9 +274,10 @@
     };
 
     const createPostUrl = (article) => {
-        const path = `/article/${encodeURIComponent(slugifyTitle(article.title, article.id))}`;
-        const query = article && article.id ? `?id=${encodeURIComponent(String(article.id))}` : '';
-        return new URL(`${path}${query}`, window.location.origin).href;
+        const url = new URL('/article.html', window.location.origin);
+        if (article && article.id) url.searchParams.set('id', String(article.id));
+        else url.searchParams.set('slug', slugifyTitle(article && article.title, article && article.id));
+        return url.href;
     };
 
     const openShareActions = (article, type, summary, reason) => {

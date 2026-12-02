@@ -8,6 +8,7 @@
     const story = $('#story');
     const readerGate = $('#readerGate');
     const relatedSection = $('#relatedSection');
+    const adminPortalLink = $('#adminPortalLink');
     const accountStatusBadge = $('#accountStatusBadge');
     const accountStatusText = $('#accountStatusText');
     const accountStatusVerified = $('#accountStatusVerified');
@@ -69,6 +70,9 @@
 
     const updateAccountStatusBadge = async (user) => {
         const requestId = ++accountStatusRequestId;
+        if (adminPortalLink) {
+            adminPortalLink.hidden = String(user && user.email || '').trim().toLowerCase() !== 'naibeisamwel19@gmail.com';
+        }
         if (!accountStatusBadge || !accountStatusText || !planAction) return;
         if (!user) {
             accountStatusBadge.hidden = true;
@@ -199,6 +203,13 @@
 
     const articleUrl = (article) => {
         return `/article/${encodeURIComponent(articleSlug(article))}`;
+    };
+
+    const articleShareUrl = (article) => {
+        const url = new URL('/article.html', window.location.origin);
+        if (article && article.id) url.searchParams.set('id', String(article.id));
+        else url.searchParams.set('slug', articleSlug(article));
+        return url.href;
     };
 
     const safeImageUrl = (value) => {
@@ -506,7 +517,7 @@
     };
 
     const shareArticle = async () => {
-        const url = new URL(articleUrl(currentArticle), window.location.href).href;
+        const url = articleShareUrl(currentArticle);
         const title = currentArticle.title || 'The Sky Nation article';
         if (typeof navigator.share === 'function' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
             try {
@@ -529,7 +540,7 @@
     };
 
     const configureShareLinks = () => {
-        const url = new URL(articleUrl(currentArticle), window.location.href).href;
+        const url = articleShareUrl(currentArticle);
         const title = currentArticle.title || 'The Sky Nation article';
         const shareText = `${title} ${url}`;
         $('#whatsappShare').href = `https://wa.me/254707668915?text=${encodeURIComponent(shareText)}`;
