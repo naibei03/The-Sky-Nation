@@ -13,7 +13,8 @@
     const accountStatusText = $('#accountStatusText');
     const accountStatusVerified = $('#accountStatusVerified');
     const planAction = $('#articlePlanAction');
-    const readerGateAction = $('#readerGateAction');
+    const premiumPlanModal = $('#premiumPlanModal');
+    const premiumPlanModalContent = $('#premiumPlanModalContent');
     let currentUser = null;
     let accountStatusRequestId = 0;
     let currentArticle = null;
@@ -23,9 +24,10 @@
     let articleAccessRefreshQueued = false;
     let articleAccessPoll = null;
     let articleViewCounted = false;
+    let premiumPlanPrompted = false;
     let engagementRequestId = 0;
     const networkErrorMessage = 'Network error, please refresh.';
-    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|could not choose the best candidate function|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
+    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
 
     const normalizeUserMessage = (message) => {
         const text = String(message || '');
@@ -195,7 +197,88 @@
         return titleSlug || `article-${String(article && article.id || '')}`;
     };
 
-    const articleUrl = (article) => `/article/${encodeURIComponent(articleSlug(article))}`;
+    const articleUrl = (article) => {
+        const path = `/article/${encodeURIComponent(articleSlug(article))}`;
+        return article && article.id
+            ? `${path}?id=${encodeURIComponent(String(article.id))}`
+            : path;
+    };
+
+    const subscriptionPlanLinks = () => {
+        const links = document.createElement('nav');
+        links.className = 'subscription-plan-links';
+        links.setAttribute('aria-label', 'Choose a subscription plan');
+        [
+            ['daily', 'Daily · Ksh 19'],
+            ['weekly', 'Weekly · Ksh 99'],
+            ['monthly', 'Monthly · Ksh 299']
+        ].forEach(([plan, label]) => {
+            const link = makeElement('a', label);
+            link.href = `/index.html?subscribe=1&plan=${plan}`;
+            links.append(link);
+        });
+        return links;
+    };
+
+    const makeSubscriptionChoiceCard = (premium) => {
+        const card = document.createElement('section');
+        card.className = 'subscription-choice-card';
+        card.append(makeElement(
+            'h2',
+            premium ? 'Choose Your Subscription Plan' : 'Support The Sky Nation'
+        ));
+        card.append(makeElement(
+            'p',
+            premium
+                ? 'Unlock this and all premium stories. Choose a plan to continue with M-Pesa STK Push.'
+                : 'Unlock All Premium Stories — Choose a Plan (Ksh 19 Daily, Ksh 99 Weekly, Ksh 299 Monthly).'
+        ));
+        card.append(subscriptionPlanLinks());
+        return card;
+    };
+
+    const openPremiumPlanModal = () => {
+        if (!premiumPlanModal || !premiumPlanModalContent) return;
+        premiumPlanModalContent.replaceChildren(makeSubscriptionChoiceCard(true));
+        premiumPlanModal.hidden = false;
+        premiumPlanModal.classList.add('show');
+        const closeButton = $('#closePremiumPlanModal');
+        if (closeButton) closeButton.focus();
+    };
+
+    const closePolicyModal = (modal) => {
+        modal.classList.remove('show');
+        modal.hidden = true;
+    };
+
+    const setupPolicyModals = () => {
+        document.querySelectorAll('.article-policy-trigger[data-modal]').forEach((link) => {
+            link.addEventListener('click', (event) => {
+                event.preventDefault();
+                const modal = document.getElementById(link.dataset.modal);
+                if (!modal) return;
+                modal.hidden = false;
+                modal.classList.add('show');
+                const closeButton = modal.querySelector('.policy-close');
+                if (closeButton) closeButton.focus();
+            });
+        });
+        document.querySelectorAll('.policy-modal .policy-close').forEach((button) => {
+            button.addEventListener('click', () => closePolicyModal(button.closest('.policy-modal')));
+        });
+        document.querySelectorAll('.policy-modal').forEach((modal) => {
+            modal.addEventListener('click', (event) => {
+                if (event.target === modal) closePolicyModal(modal);
+            });
+        });
+        const premiumClose = $('#closePremiumPlanModal');
+        if (premiumClose) premiumClose.addEventListener('click', () => closePolicyModal(premiumPlanModal));
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                document.querySelectorAll('.policy-modal.show').forEach(closePolicyModal);
+            }
+        });
+    };
 
     const setEngagementStatus = (message, isError = false) => {
         const statusElement = $('#engagementStatus');
@@ -442,8 +525,9 @@
         const url = new URL(articleUrl(currentArticle), window.location.href).href;
         const title = currentArticle.title || 'The Sky Nation article';
         const shareText = `${title} ${url}`;
-        $('#whatsappShare').href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+        $('#whatsappShare').href = `https://wa.me/254707668915?text=${encodeURIComponent(shareText)}`;
         $('#xShare').href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`;
+        $('#facebookShare').href = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
     };
 
     const renderTrending = (articles) => {
@@ -485,18 +569,63 @@
         ).slice(0, 4);
         if (!relatedItems.length) return;
         relatedItems.forEach((item) => {
-            const card = document.createElement('article');
+            const card = document.createElement('a');
             card.className = 'related-card';
-            const title = makeElement('h3');
-            const link = makeElement('a', item.title || 'Untitled story');
-            link.href = articleUrl(item);
-            title.append(link);
+            card.href = articleUrl(item);
+            const title = makeElement('h3', item.title || 'Untitled story');
             card.append(title);
             const excerpt = String(item.preview || '').trim();
             if (excerpt) card.append(makeElement('p', excerpt));
             relatedStories.append(card);
         });
         relatedSection.hidden = false;
+    };
+
+    const appendArticleVideo = (container, value) => {
+        let url;
+        try {
+            url = new URL(String(value || ''));
+        } catch (error) {
+            return;
+        }
+        if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+
+        const videoFrame = makeElement('div', undefined, 'article-video');
+        const youtubeMatch = url.hostname === 'youtu.be'
+            ? url.pathname.match(/^\/([A-Za-z0-9_-]{11})/)
+            : url.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})/);
+        const youtubeId = youtubeMatch
+            ? youtubeMatch[1]
+            : url.hostname === 'www.youtube.com' || url.hostname === 'youtube.com'
+                ? url.searchParams.get('v')
+                : null;
+        if (youtubeId && /^[A-Za-z0-9_-]{11}$/.test(youtubeId)) {
+            const iframe = document.createElement('iframe');
+            iframe.src = `https://www.youtube-nocookie.com/embed/${youtubeId}`;
+            iframe.title = `${currentArticle.title || 'The Sky Nation video'}`;
+            iframe.loading = 'lazy';
+            iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+            iframe.allowFullscreen = true;
+            videoFrame.append(iframe);
+            container.append(videoFrame);
+            return;
+        }
+
+        if (/\.(?:mp4|webm|ogg)$/i.test(url.pathname)) {
+            const video = document.createElement('video');
+            video.src = url.href;
+            video.controls = true;
+            video.preload = 'metadata';
+            videoFrame.append(video);
+            container.append(videoFrame);
+            return;
+        }
+
+        const link = makeElement('a', 'Watch video', 'article-video-link');
+        link.href = url.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        container.append(link);
     };
 
     const renderArticle = (article, contentText, previewOnly) => {
@@ -534,13 +663,15 @@
         if (previewOnly) {
             const teaser = firstSentence(contentText);
             content.append(makeElement('p', teaser || 'A preview is not available for this article.'));
-            readerGateAction.href = currentUser ? 'index.html?subscribe=1' : 'index.html?signup=1';
-            readerGateAction.textContent = currentUser ? 'Subscribe Now' : 'Sign In / Sign Up';
+            readerGate.replaceChildren(makeSubscriptionChoiceCard(true));
             readerGate.hidden = false;
             content.append(readerGate);
             relatedSection.hidden = true;
             fullArticleDisplayed = false;
         } else {
+            if (currentArticle.content_type === 'video' && currentArticle.video_url) {
+                appendArticleVideo(content, currentArticle.video_url);
+            }
             const paragraphs = String(contentText || '')
                 .split(/\r?\n\s*\n/)
                 .map((paragraph) => paragraph.trim())
@@ -549,6 +680,7 @@
             if (!paragraphs.length) content.append(makeElement('p', 'No article text has been published.'));
             readerGate.hidden = true;
             fullArticleDisplayed = true;
+            if (!currentArticle.is_premium) content.append(makeSubscriptionChoiceCard(false));
         }
 
         story.hidden = false;
@@ -564,6 +696,10 @@
     const showArticlePreview = () => {
         renderArticle(currentArticle, articlePreview, true);
         setStatus('', false);
+        if (currentArticle.is_premium && !premiumPlanPrompted) {
+            premiumPlanPrompted = true;
+            openPremiumPlanModal();
+        }
         startArticleAccessPolling();
     };
 
@@ -603,6 +739,7 @@
 
     const refreshArticleAccess = async () => {
         if (!client || !currentArticle) return;
+        if (!currentArticle.is_premium) return;
         if (articleAccessCheckInProgress) {
             articleAccessRefreshQueued = true;
             return;
@@ -648,7 +785,7 @@
         if (slug) slug = slug.toLowerCase();
         if (!id && !slug) throw new Error('No article ID or headline slug was provided in the link.');
 
-        let previews;
+        let previews = null;
         if (id) {
             const { data, error } = await client.rpc(
                 'get_public_article_previews',
@@ -656,7 +793,8 @@
             );
             if (error) throw error;
             previews = data;
-        } else {
+        }
+        if ((!Array.isArray(previews) || !previews.length) && slug) {
             let offset = 0;
             const pageSize = 500;
             let matchingArticle = null;
@@ -691,6 +829,10 @@
         $('#commentsSection').hidden = false;
         configureShareLinks();
         await loadEngagement();
+        if (!currentArticle.is_premium) {
+            await loadFullArticle();
+            return;
+        }
         const { data: canRead, error: accessError } = await client.rpc('can_read_all_articles');
         if (accessError) throw accessError;
         if (canRead === true) {
@@ -709,6 +851,7 @@
     };
 
     $('#year').textContent = String(new Date().getFullYear());
+    setupPolicyModals();
     if (!client) {
         setStatus(networkErrorMessage, true);
     } else {

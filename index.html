@@ -18,7 +18,22 @@
             "@type": "NewsMediaOrganization",
             "name": "The Sky Nation",
             "url": "https://skynation.co.ke",
-            "logo": "https://skynation.co.ke/android-chrome-512x512.png"
+            "logo": "https://skynation.co.ke/android-chrome-512x512.png",
+            "sameAs": [
+                "https://www.facebook.com/",
+                "https://x.com/theskynews01",
+                "https://youtube.com/@skynationtv-m2k?si=CYqQt5AT8f_zLEW9c",
+                "https://www.tiktok.com/@skynationtv01?is_from_webapp=1&sender_device=pc",
+                "https://wa.me/254707668915"
+            ],
+            "email": "newsroom@theskynation.co.ke",
+            "telephone": "+254707668915",
+            "address": {
+                "@type": "PostalAddress",
+                "addressLocality": "Rongai",
+                "addressRegion": "Nakuru County",
+                "addressCountry": "KE"
+            }
         }
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -462,6 +477,10 @@
         .fa-facebook { color: #1877F2; }
         .fa-twitter { color: #1DA1F2; }
         .fa-youtube { color: #FF0000; }
+        .fa-tiktok { color: #111827; }
+        .article-card-link { display: block; color: inherit; text-decoration: none; }
+        .article-card-link:focus-visible { outline: 3px solid var(--accent-sky); outline-offset: 3px; }
+        .featured-article > .article-card-link { display: flex; flex-direction: column; width: 100%; }
 
         /* ================= BREAKING NEWS ================= */
         .breaking-news {
@@ -746,6 +765,7 @@
         .sidebar { display: flex; flex-direction: column; gap: 1rem; }
 
         .ad-unit {
+            min-height: 250px;
             background-color: #fff;
             padding: 0.85rem;
             border: 1px solid var(--border-soft);
@@ -870,9 +890,10 @@
             color: var(--accent-sky);
             text-decoration: underline;
         }
-        .ads-list { display: grid; gap: 1rem; }
+        .ads-list { display: grid; gap: 1rem; min-height: 250px; }
         .live-ad-card {
             display: block;
+            min-height: 200px;
             overflow: hidden;
             border: 2px solid #f59e0b;
             border-radius: 10px;
@@ -1081,8 +1102,8 @@
                         <select id="subscribePlan" required>
                             <option value="">Select a plan</option>
                             <option value="daily">1 Day — Ksh 19 (1 day access)</option>
-                            <option value="weekly">Weekly — Ksh 49 (7 days access)</option>
-                            <option value="monthly">Monthly — Ksh 99 (30 days access)</option>
+                            <option value="weekly">Weekly — Ksh 99 (7 days access)</option>
+                            <option value="monthly">Monthly — Ksh 299 (30 days access)</option>
                             <option value="quarterly">3 Months — Ksh 199 (90 days access)</option>
                             <option value="yearly">Yearly — Ksh 299 (365 days access)</option>
                             <option value="premium">Premium Articles — Ksh 499 (365 days full access including exclusive premium stories)</option>
@@ -1261,62 +1282,88 @@
         <div class="policy-content">
             <button class="policy-close">&times;</button>
             <h2 style="color:var(--primary-blue);margin-bottom:1rem;">About The Sky Nation</h2>
-            <p><strong>Your Trusted Source for News and Insight</strong></p>
-            <p>The Sky Nation is a dynamic digital news platform committed to delivering accurate, timely, and engaging content to our global audience.</p>
+            <p><strong>The Sky Nation is an independent digital newsroom serving readers in Kenya and beyond.</strong> We publish timely reporting, explainers, analysis, and community stories to help readers understand issues affecting their lives.</p>
             <h2 style="color:var(--primary-blue);margin:1.5rem 0 0.75rem;">Our Mission</h2>
             <ul style="padding-left:1.25rem;">
-                <li><strong>Unbiased Reporting:</strong> Highest standards of journalistic integrity.</li>
-                <li><strong>In-Depth Analysis:</strong> Insightful commentary and investigative pieces.</li>
-                <li><strong>Community Engagement:</strong> Amplifying diverse voices.</li>
+                <li>Report accurately, fairly, and independently.</li>
+                <li>Separate verified facts, analysis, opinion, and sponsored material.</li>
+                <li>Correct significant errors transparently and listen to our community.</li>
             </ul>
             <h2 style="color:var(--primary-blue);margin:1.5rem 0 0.75rem;">Our Vision</h2>
-            <p>To be the leading digital news destination, empowering readers with knowledge that informs decisions, sparks dialogue, and drives progress.</p>
+            <p>We aim to be a trusted source of useful, responsible journalism for our local community and a wider audience.</p>
+        </div>
+    </div>
+
+    <div id="editorialModal" class="policy-modal">
+        <div class="policy-content">
+            <button class="policy-close" type="button" aria-label="Close editorial policy">&times;</button>
+            <h2 style="color:var(--primary-blue);margin-bottom:1rem;">Editorial Policy &amp; Corrections</h2>
+            <p>Our newsroom seeks to publish accurate, fair, independent journalism. Reporters and editors verify information with reliable sources, seek responses from people or organizations criticized, and distinguish reporting from commentary and opinion.</p>
+            <p>We do not knowingly publish fabricated information. Sponsored content and advertising must be identified and kept separate from independent editorial decisions.</p>
+            <h3>Corrections and updates</h3>
+            <p>When we discover a material factual error, we review it promptly and correct or update the story with a clear note where appropriate. Readers may request a review by emailing <a href="mailto:newsroom@theskynation.co.ke">newsroom@theskynation.co.ke</a> with the article link and supporting details. We review requests but cannot promise every requested change.</p>
+            <p>Editorial contact: <a href="mailto:newsroom@theskynation.co.ke">newsroom@theskynation.co.ke</a>.</p>
+        </div>
+    </div>
+
+    <div id="contactModal" class="policy-modal">
+        <div class="policy-content">
+            <button class="policy-close" type="button" aria-label="Close contact details">&times;</button>
+            <h2 style="color:var(--primary-blue);margin-bottom:1rem;">Contact Us</h2>
+            <p><strong>Editorial and corrections:</strong> <a href="mailto:newsroom@theskynation.co.ke">newsroom@theskynation.co.ke</a></p>
+            <p><strong>Newsroom location:</strong> Rongai, Nakuru County, Kenya.</p>
+            <p><strong>WhatsApp:</strong> <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">+254707668915</a></p>
+            <p>For corrections, include the article URL and the facts or documents you would like our editors to review.</p>
         </div>
     </div>
 
     <!-- Privacy Modal -->
     <div id="privacyModal" class="policy-modal">
         <div class="policy-content">
-            <button class="policy-close">&times;</button>
+            <button class="policy-close" type="button" aria-label="Close privacy policy">&times;</button>
             <h2 style="color:var(--primary-blue);margin-bottom:1rem;">Privacy Policy</h2>
-            <p>At The Sky Nation, we value your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your data when you visit our website.</p>
-            <h3 style="margin-top:1rem;">1. Information We Collect</h3>
+            <p>This policy explains how The Sky Nation handles information when you browse the site, contact us, create an account, comment, or make a subscription payment.</p>
+            <h3 style="margin-top:1rem;">Information and use</h3>
             <ul style="padding-left:1.25rem;">
-                <li><strong>Personal:</strong> Name, email, contact number, payment details.</li>
-                <li><strong>Non-personal:</strong> Browser/device info, IP address, cookies.</li>
-                <li><strong>User content:</strong> Comments or messages you submit.</li>
+                <li>Account and contact details you provide, such as your name, email, and phone number.</li>
+                <li>Comments, messages, contribution submissions, and payment references needed to provide requested services.</li>
+                <li>Basic technical, security, and usage information such as browser details and cookies.</li>
             </ul>
-            <p>Third-party advertising partners, such as Google AdSense, may use cookies to serve relevant ads.</p>
-            <h3 style="margin-top:1rem;">2. How We Use Your Information</h3>
-            <ul style="padding-left:1.25rem;">
-                <li>Deliver personalized news and updates.</li>
-                <li>Improve website functionality and content.</li>
-                <li>Respond to inquiries and provide support.</li>
-                <li>Prevent fraud or misuse.</li>
-            </ul>
-            <h3 style="margin-top:1rem;">3. Contact Us</h3>
-            <p>📧 privacy@theskynation.com</p>
+            <p>We use information to operate accounts and subscriptions, respond to inquiries, moderate submissions, protect the site, and improve our services. Payment processing is handled by the selected payment provider; we do not ask users to send card security codes by email or WhatsApp.</p>
+            <h3 style="margin-top:1rem;">Advertising and choices</h3>
+            <p>Google AdSense and other third-party advertising partners may use cookies or similar technologies to serve and measure ads, including personalized ads based on visits to this or other websites. You can opt out of Google's personalized advertising at <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>. You can also review industry opt-out choices at <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer">aboutads.info/choices</a>. Browser settings can be used to control or delete cookies; disabling cookies may affect some site features.</p>
+            <h3 style="margin-top:1rem;">Retention, security, and contact</h3>
+            <p>We retain information for as long as needed for the purposes above, legal obligations, and security. We use reasonable safeguards, but no internet transmission or storage method is completely secure.</p>
+            <p>Questions or privacy requests: <a href="mailto:newsroom@theskynation.co.ke">newsroom@theskynation.co.ke</a>.</p>
+        </div>
+    </div>
+
+    <div id="cookiesModal" class="policy-modal">
+        <div class="policy-content">
+            <button class="policy-close" type="button" aria-label="Close cookie policy">&times;</button>
+            <h2 style="color:var(--primary-blue);margin-bottom:1rem;">Cookie Policy</h2>
+            <p>Cookies and similar technologies may be used for essential site functions, account sessions, security, audience measurement, and advertising.</p>
+            <p>Google AdSense and other advertising partners may set or read cookies to deliver, limit, and measure advertisements, including personalized advertising. You can manage Google's personalized-ad settings at <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">adssettings.google.com</a>, use <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer">aboutads.info/choices</a>, or control cookies through your browser. Blocking essential cookies may prevent sign-in or other features from working.</p>
+            <p>Contact <a href="mailto:newsroom@theskynation.co.ke">newsroom@theskynation.co.ke</a> with questions about this policy.</p>
         </div>
     </div>
 
     <!-- Terms Modal -->
     <div id="termsModal" class="policy-modal">
         <div class="policy-content">
-            <button class="policy-close">&times;</button>
+            <button class="policy-close" type="button" aria-label="Close terms">&times;</button>
             <h2 style="color:var(--primary-blue);margin-bottom:1rem;">Terms and Conditions</h2>
-            <p><strong>Last Updated: November 29, 2026</strong></p>
-            <p>Welcome to The Sky Nation! These Terms govern your use of our website and services.</p>
-            <h3 style="margin-top:1rem;">1. Acceptance of Terms</h3>
-            <p>You confirm you are at least 18 (or have parental consent) and accept our Privacy Policy.</p>
-            <h3 style="margin-top:1rem;">2. User Responsibilities</h3>
+            <p><strong>Last updated: November 29, 2026</strong></p>
+            <p>By using this site, you agree to these terms and our Privacy and Cookie Policies. If you do not agree, please stop using the site.</p>
+            <h3 style="margin-top:1rem;">Use of the site</h3>
             <ul style="padding-left:1.25rem;">
-                <li>Use the site only for lawful purposes.</li>
-                <li>No hacking, spamming, or malware.</li>
-                <li>No impersonation or false information.</li>
-                <li>Respect intellectual property rights.</li>
+                <li>Use the site lawfully and do not disrupt its security or availability.</li>
+                <li>Do not post unlawful, deceptive, abusive, or infringing material.</li>
+                <li>Only submit content you have the right to share. We may moderate or remove content.</li>
             </ul>
-            <h3 style="margin-top:1rem;">3. Contact</h3>
-            <p>📧 legal@theskynation.com</p>
+            <h3 style="margin-top:1rem;">Content, subscriptions, and availability</h3>
+            <p>Site content is provided for general information and may be updated or corrected. Subscription prices, duration, and access are shown at checkout. Payments are subject to provider verification. We may suspend access for misuse or where required by law. We do not guarantee uninterrupted availability and, to the extent permitted by law, disclaim warranties for the site and its content.</p>
+            <p>Questions about these terms: <a href="mailto:newsroom@theskynation.co.ke">newsroom@theskynation.co.ke</a>.</p>
         </div>
     </div>
 
@@ -1332,8 +1379,14 @@
                             <a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">
                                 <i class="fab fa-facebook" aria-hidden="true"></i> Facebook
                             </a>
-                            <a href="https://www.youtube.com/@skynationtv-z4t" target="_blank" rel="noopener noreferrer">
+                            <a href="https://youtube.com/@skynationtv-m2k?si=CYqQt5AT8f_zLEW9c" target="_blank" rel="noopener noreferrer">
                                 <i class="fab fa-youtube" aria-hidden="true"></i> YouTube
+                            </a>
+                            <a href="https://www.tiktok.com/@skynationtv01?is_from_webapp=1&amp;sender_device=pc" target="_blank" rel="noopener noreferrer">
+                                <i class="fab fa-tiktok" aria-hidden="true"></i> TikTok
+                            </a>
+                            <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">
+                                <i class="fab fa-whatsapp" aria-hidden="true"></i> WhatsApp
                             </a>
                             <a href="https://x.com/theskynews01" target="_blank" rel="noopener noreferrer">
                                 <i class="fab fa-twitter" aria-hidden="true"></i> Twitter / X
@@ -1357,7 +1410,6 @@
                     <a href="#" id="subscribeBtn" class="btn btn-subscribe">Subscribe</a>
                     <a href="#" id="signUpBtn" class="btn btn-signup">Sign up</a>
                     <a href="#" id="loginBtn" class="btn btn-login">Login</a>
-                    <a href="./admin.html" id="adminDashboardBtn" class="btn btn-login" aria-label="Open editorial dashboard" hidden>Admin</a>
                 </div>
             </div>
         </nav>
@@ -1424,6 +1476,8 @@
                 <p>The Sky Nation brings readers clear, timely reporting and context on the stories shaping Kenya and the wider region.</p>
                 <ul class="footer-links">
                     <li><a href="#" id="aboutLink">About Us</a></li>
+                    <li><a href="#" id="editorialLink">Editorial Policy &amp; Corrections</a></li>
+                    <li><a href="#" id="contactLink">Contact Us</a></li>
                 </ul>
             </div>
 
@@ -1433,6 +1487,7 @@
                     <li><a href="#top">Home</a></li>
                     <li><a href="#latestArticles">Latest News</a></li>
                     <li><a href="#" id="privacyLink">Privacy Policy</a></li>
+                    <li><a href="#" id="cookiesLink">Cookie Policy</a></li>
                     <li><a href="#" id="termsLink">Terms and Conditions</a></li>
                 </ul>
             </div>
@@ -1442,12 +1497,15 @@
                 <div class="contact-info">
                     <p><a href="tel:+254707668915"><i class="fas fa-phone"></i> +254 707 668 915</a></p>
                     <p><a href="mailto:newsroom@theskynation.co.ke"><i class="fas fa-envelope"></i> newsroom@theskynation.co.ke</a></p>
-                    <p><i class="fas fa-map-marker-alt"></i> Naivasha–Nakuru Highway, Nakuru County, Kenya</p>
+                    <p><i class="fas fa-map-marker-alt"></i> Rongai, Nakuru County, Kenya</p>
+                    <p><a href="https://wa.me/254707668915" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> WhatsApp: +254707668915</a></p>
                 </div>
                 <ul class="footer-links">
                     <li><a href="https://www.facebook.com/" target="_blank" rel="noopener"><i class="fab fa-facebook"></i> Facebook</a></li>
                     <li><a href="https://x.com/theskynews01" target="_blank" rel="noopener"><i class="fab fa-twitter"></i> Twitter (X)</a></li>
-                    <li><a href="https://www.youtube.com/@skynationtv-z4t" target="_blank" rel="noopener"><i class="fab fa-youtube"></i> YouTube</a></li>
+                    <li><a href="https://youtube.com/@skynationtv-m2k?si=CYqQt5AT8f_zLEW9c" target="_blank" rel="noopener"><i class="fab fa-youtube"></i> YouTube</a></li>
+                    <li><a href="https://www.tiktok.com/@skynationtv01?is_from_webapp=1&amp;sender_device=pc" target="_blank" rel="noopener"><i class="fab fa-tiktok"></i> TikTok</a></li>
+                    <li><a href="https://wa.me/254707668915" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> WhatsApp</a></li>
                 </ul>
             </div>
         </div>

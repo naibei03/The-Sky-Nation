@@ -15,7 +15,9 @@
             } catch (error) {
                 slug = match[1];
             }
-            window.location.replace(`/article.html?slug=${encodeURIComponent(slug)}`);
+            const params = new URLSearchParams(window.location.search);
+            params.set('slug', slug);
+            window.location.replace(`/article.html?${params.toString()}`);
         })();
     </script>
 </head>

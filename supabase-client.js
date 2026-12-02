@@ -6,6 +6,7 @@
     const requestTimeoutMs = 25000;
     const readOnlyRpcNames = new Set([
         'can_read_all_articles',
+        'get_article_content',
         'get_public_article_previews',
         'is_sky_nation_admin',
         'is_sky_nation_admin_identity'

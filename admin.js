@@ -16,14 +16,22 @@
     const adsStatus = $('#adsStatus');
     const subscriptionsStatus = $('#subscriptionsStatus');
     const storySubmissionsStatus = $('#storySubmissionsStatus');
+    const overviewStatus = $('#overviewStatus');
     const publishStatus = $('#publishStatus');
     const adFormStatus = $('#adFormStatus');
     const publishButton = $('#publishButton');
     const saveAdButton = $('#saveAdButton');
     let adminUser = null;
     let mfaFactorId = null;
+    let inactivityTimerId = null;
+    let pendingSignOutMessage = null;
+    let lastActivityResetAt = 0;
+    let articlesById = new Map();
+    let editingArticle = null;
+    const inactivityMessage = 'Signed out due to 4 minutes of inactivity. Please log in again.';
+    const inactivityTimeoutMs = 240000;
     const networkErrorMessage = 'Network error, please refresh.';
-    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|could not choose the best candidate function|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
+    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
 
     const normalizeUserMessage = (message) => {
         const text = String(message || '');
@@ -83,13 +91,47 @@
         if (!adminUser) throw new Error('Sign in with an authorized admin account first.');
     };
 
+    const stopInactivityTimer = () => {
+        if (inactivityTimerId !== null) window.clearTimeout(inactivityTimerId);
+        inactivityTimerId = null;
+    };
+
+    const signOutForInactivity = async () => {
+        if (!adminUser) return;
+        stopInactivityTimer();
+        adminUser = null;
+        mfaFactorId = null;
+        pendingSignOutMessage = inactivityMessage;
+        showLoginPanel();
+        setStatus(loginStatus, inactivityMessage, 'error');
+        try {
+            const { error } = await client.auth.signOut();
+            if (error) throw error;
+        } catch (error) {
+            pendingSignOutMessage = null;
+            setStatus(loginStatus, `${inactivityMessage} Sign-out could not be confirmed: ${errorMessage(error)}`, 'error');
+            console.error('Signing out inactive admin failed:', error);
+        }
+    };
+
+    const resetInactivityTimer = () => {
+        if (!adminUser || adminPanel.hidden) return;
+        const now = Date.now();
+        if (now - lastActivityResetAt < 1000 && inactivityTimerId !== null) return;
+        lastActivityResetAt = now;
+        stopInactivityTimer();
+        inactivityTimerId = window.setTimeout(signOutForInactivity, inactivityTimeoutMs);
+    };
+
     const showLoginPanel = () => {
+        stopInactivityTimer();
         loginPanel.hidden = false;
         mfaPanel.hidden = true;
         adminPanel.hidden = true;
     };
 
     const showMfaPanel = (mode, message) => {
+        stopInactivityTimer();
         loginPanel.hidden = true;
         mfaPanel.hidden = false;
         adminPanel.hidden = true;
@@ -141,11 +183,137 @@
         }
     };
 
+    const webhookStorageKey = 'skyNationAutoShareWebhookUrl';
+    const webhookInput = $('#shareWebhookUrl');
+    let pendingVideoCaption = '';
+
+    try {
+        webhookInput.value = window.localStorage.getItem(webhookStorageKey) || '';
+    } catch (error) {
+        setStatus(publishStatus, 'Webhook settings could not be restored from this browser.', 'error');
+    }
+
+    const getWebhookUrl = () => {
+        const value = webhookInput.value.trim();
+        if (!value) return null;
+        const safeUrl = safeHttpUrl(value);
+        if (!safeUrl || new URL(safeUrl).protocol !== 'https:') {
+            throw new Error('Use a valid HTTPS webhook URL.');
+        }
+        return safeUrl;
+    };
+
+    const getShareTargets = (type) => {
+        const fields = type === 'video'
+            ? [
+                ['shareVideoTikTok', 'tiktok'],
+                ['shareVideoWhatsApp', 'whatsapp_channel'],
+                ['shareVideoFacebook', 'facebook_page'],
+                ['shareVideoYouTube', 'youtube'],
+                ['shareVideoX', 'x']
+            ]
+            : [
+                ['shareArticleWhatsApp', 'whatsapp_channel'],
+                ['shareArticleFacebook', 'facebook_page'],
+                ['shareArticleX', 'x']
+            ];
+        return fields.filter(([id]) => $(`#${id}`).checked).map(([, target]) => target);
+    };
+
+    const updatePublicationType = () => {
+        const isVideo = $('#publicationType').value === 'video';
+        const videoUrlField = $('#videoUrlField');
+        const videoUrl = $('#videoUrl');
+        videoUrlField.hidden = !isVideo;
+        videoUrl.required = isVideo;
+        $('#articleImageLabel').textContent = isVideo ? 'Video thumbnail' : 'Article image';
+        publishButton.textContent = editingArticle
+            ? 'Save changes'
+            : isVideo ? 'Publish video' : 'Publish article';
+    };
+
+    const slugifyTitle = (title, id) => {
+        const slug = String(title || '')
+            .normalize('NFKD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+        return slug || `article-${String(id || '')}`;
+    };
+
+    const createPostUrl = (article) => {
+        const path = `/article/${encodeURIComponent(slugifyTitle(article.title, article.id))}`;
+        const query = article && article.id ? `?id=${encodeURIComponent(String(article.id))}` : '';
+        return new URL(`${path}${query}`, window.location.origin).href;
+    };
+
+    const openShareActions = (article, type, summary, reason) => {
+        const panel = $('#postPublishShareActions');
+        const status = $('#postPublishShareStatus');
+        const links = $('#postPublishShareLinks');
+        const url = createPostUrl(article);
+        const title = String(article.title || '').trim();
+        const caption = [title, String(summary || '').trim(), url].filter(Boolean).join('\n\n');
+        pendingVideoCaption = caption;
+        links.replaceChildren();
+        status.textContent = reason;
+
+        const actions = [
+            ['Share on X', `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`],
+            ['Share on Facebook', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`],
+            ['Share on WhatsApp', `https://wa.me/254707668915?text=${encodeURIComponent(caption)}`]
+        ];
+        actions.forEach(([label, href]) => {
+            const link = makeElement('a', label, 'button secondary');
+            link.href = href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            links.append(link);
+        });
+
+        if (type === 'video') {
+            const copyButton = makeElement('button', 'Copy video caption + link');
+            copyButton.type = 'button';
+            copyButton.dataset.action = 'copy-video-caption';
+            links.append(copyButton);
+            [
+                ['Open YouTube Studio', 'https://studio.youtube.com/'],
+                ['Upload to TikTok', 'https://www.tiktok.com/upload']
+            ].forEach(([label, href]) => {
+                const link = makeElement('a', label, 'button secondary');
+                link.href = href;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                links.append(link);
+            });
+        }
+        panel.hidden = false;
+        panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+
+    const postToSocialWebhook = async (webhookUrl, payload) => {
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+        try {
+            const response = await window.fetch(webhookUrl, {
+                method: 'POST',
+                mode: 'cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+                signal: controller.signal
+            });
+            if (!response.ok) throw new Error(`Webhook returned HTTP ${response.status}.`);
+        } finally {
+            window.clearTimeout(timeoutId);
+        }
+    };
+
     const renderArticles = (items) => {
         const list = $('#adminArticles');
         list.replaceChildren();
-        const count = $('#articleCount');
-        if (count) count.textContent = String(items.length);
+        const navCount = $('#navArticleCount');
+        if (navCount) navCount.textContent = String(items.length);
         if (!items.length) {
             list.append(makeElement('li', 'No articles have been published yet.', 'status'));
             return;
@@ -153,15 +321,46 @@
 
         items.forEach((article) => {
             const item = document.createElement('li');
-            const details = document.createElement('div');
-            details.append(makeElement('h3', article.title || 'Untitled article'));
-            details.append(makeElement(
+            const editorLink = document.createElement('a');
+            editorLink.className = 'story-editor-link';
+            editorLink.href = '#publish';
+            editorLink.dataset.action = 'edit-article';
+            editorLink.dataset.id = String(article.id);
+            editorLink.setAttribute('aria-label', `Edit ${article.title || 'untitled story'}`);
+            const imageUrl = safeHttpUrl(article.image_url);
+            if (imageUrl) {
+                const image = document.createElement('img');
+                image.className = 'story-editor-image';
+                image.src = imageUrl;
+                image.alt = '';
+                image.loading = 'lazy';
+                editorLink.append(image);
+            }
+            editorLink.append(makeElement('h3', article.title || 'Untitled article'));
+            editorLink.append(makeElement(
                 'p',
-                `${article.category || 'News'} · ${formatDate(article.created_at)} · ${Number(article.views) || 0} views`
+                `${article.category || 'News'} · ${article.content_type === 'video' ? 'Video' : 'Article'} · ${article.publication_status === 'draft' ? 'Draft' : 'Published'} · ${formatDate(article.created_at)} · ${Number(article.views) || 0} views`
             ));
+            const excerpt = String(article.preview || '').trim();
+            if (excerpt) {
+                editorLink.append(makeElement(
+                    'p',
+                    excerpt.length > 220 ? `${excerpt.slice(0, 217)}…` : excerpt,
+                    'story-editor-excerpt'
+                ));
+            }
 
             const actions = document.createElement('div');
             actions.className = 'item-actions';
+            if (article.publication_status === 'published') {
+                const viewLiveLink = makeElement('a', 'View Live', 'button secondary');
+                viewLiveLink.href = createPostUrl(article);
+                viewLiveLink.target = '_blank';
+                viewLiveLink.rel = 'noopener noreferrer';
+                actions.append(viewLiveLink);
+            } else {
+                actions.append(makeElement('span', 'Draft · not public', 'help'));
+            }
             const breakingButton = makeElement('button', article.is_breaking ? 'Unmark breaking' : 'Mark breaking');
             breakingButton.type = 'button';
             breakingButton.className = 'secondary';
@@ -176,7 +375,7 @@
             deleteButton.dataset.id = String(article.id);
 
             actions.append(breakingButton, deleteButton);
-            item.append(details, actions);
+            item.append(editorLink, actions);
             list.append(item);
         });
     };
@@ -260,15 +459,55 @@
     };
 
     const loadArticles = async () => {
-        const { data, error } = await client
-            .from('articles')
-            .select('id,title,category,author,image_url,is_breaking,views,created_at')
-            .order('created_at', { ascending: false })
-            .limit(100);
-        if (error) throw error;
-        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
-        renderArticles(data);
+        const pageSize = 500;
+        const articles = [];
+        for (let offset = 0; ; offset += pageSize) {
+            const { data, error } = await client
+                .rpc('get_admin_articles')
+                .range(offset, offset + pageSize - 1);
+            if (error) throw error;
+            if (!Array.isArray(data)) throw new Error(networkErrorMessage);
+            if (data.length) {
+                const ids = data.map((article) => String(article.id));
+                const { data: premiumRows, error: premiumError } = await client
+                    .from('premium_articles')
+                    .select('article_id')
+                    .in('article_id', ids);
+                if (premiumError) throw premiumError;
+                const premiumIds = new Set((premiumRows || []).map((row) => String(row.article_id)));
+                articles.push(...data.map((article) => ({
+                    ...article,
+                    is_premium: premiumIds.has(String(article.id))
+                })));
+            }
+            if (data.length < pageSize) break;
+        }
+        articlesById = new Map(articles.map((article) => [String(article.id), article]));
+        renderArticles(articles);
         setStatus(articleStatus, '', '');
+    };
+
+    const formatMetric = (value) => {
+        const number = Number(value);
+        return Number.isFinite(number)
+            ? new Intl.NumberFormat('en-KE', { maximumFractionDigits: 0 }).format(number)
+            : '—';
+    };
+
+    const loadAdminOverview = async () => {
+        const { data, error } = await client.rpc('get_sky_nation_admin_overview');
+        if (error) throw error;
+        if (!data || typeof data !== 'object') throw new Error('Portal metrics were not returned.');
+        const articleCount = Number(data.published_articles) || 0;
+        const videoCount = Number(data.published_videos) || 0;
+        $('#overviewPublishedCount').textContent = formatMetric(articleCount + videoCount);
+        $('#overviewContentBreakdown').textContent =
+            `${formatMetric(articleCount)} articles · ${formatMetric(videoCount)} videos`;
+        $('#overviewViews').textContent = formatMetric(data.total_views);
+        $('#overviewReaders').textContent = formatMetric(data.registered_readers);
+        $('#overviewSubscribers').textContent = formatMetric(data.active_subscribers);
+        $('#overviewRevenue').textContent = formatMetric(data.total_revenue_kes);
+        setStatus(overviewStatus, `Updated ${new Date().toLocaleTimeString('en-KE')}.`, 'success');
     };
 
     const loadTopics = async () => {
@@ -452,6 +691,7 @@
 
     const refreshAdminData = async () => {
         const results = await Promise.allSettled([
+            loadAdminOverview(),
             loadArticles(),
             loadTopics(),
             loadAds(),
@@ -460,11 +700,26 @@
         ]);
         results.forEach((result, index) => {
             if (result.status === 'rejected') {
-                const name = ['articles', 'topics', 'advertisements', 'subscriptions', 'story submissions'][index];
-                const element = [articleStatus, topicsStatus, adsStatus, subscriptionsStatus, storySubmissionsStatus][index];
+                const name = ['portal overview', 'articles', 'topics', 'advertisements', 'subscriptions', 'story submissions'][index];
+                const element = [overviewStatus, articleStatus, topicsStatus, adsStatus, subscriptionsStatus, storySubmissionsStatus][index];
                 setStatus(element, `Could not load ${name}: ${errorMessage(result.reason)}`, 'error');
                 console.error(`Loading ${name} failed:`, result.reason);
             }
+        });
+    };
+
+    const setDashboardView = (view) => {
+        const content = $('#dashboardContent');
+        const navButtons = document.querySelectorAll('.dashboard-nav button[data-view]');
+        content.dataset.view = view;
+        navButtons.forEach((button) => {
+            const active = button.dataset.view === view;
+            button.classList.toggle('active', active);
+            if (active) button.setAttribute('aria-current', 'page');
+            else button.removeAttribute('aria-current');
+        });
+        document.querySelectorAll('.dashboard-content [data-panel]').forEach((panel) => {
+            panel.classList.toggle('active', panel.dataset.panel === view);
         });
     };
 
@@ -543,6 +798,8 @@
         loginPanel.hidden = true;
         mfaPanel.hidden = true;
         adminPanel.hidden = false;
+        lastActivityResetAt = 0;
+        resetInactivityTimer();
         $('#adminIdentity').textContent = `Signed in as ${adminUser.email || 'editor'}`;
         if (!$('#articleAuthor').value.trim()) $('#articleAuthor').value = adminUser.email || 'News Team';
         setStatus(loginStatus, '', '');
@@ -606,9 +863,102 @@
         }
     };
 
+    const beginArticleEdit = async (id) => {
+        requireAdmin();
+        const { data: article, error } = await client.rpc('get_admin_article', {
+            p_article_id: String(id)
+        });
+        if (error) throw error;
+        if (!article) throw new Error('The selected story could not be loaded for editing.');
+        const { data: premiumRow, error: premiumError } = await client
+            .from('premium_articles')
+            .select('article_id')
+            .eq('article_id', String(id))
+            .maybeSingle();
+        if (premiumError) throw premiumError;
+        article.is_premium = Boolean(premiumRow);
+        editingArticle = article;
+
+        $('#editingArticleId').value = String(article.id);
+        $('#articleTitle').value = article.title || '';
+        $('#articleCategory').value = article.category || '';
+        $('#articleAuthor').value = article.author || '';
+        $('#articleContent').value = article.content || '';
+        $('#publicationType').value = article.content_type === 'video' ? 'video' : 'article';
+        $('#publicationStatus').value = article.publication_status === 'draft' ? 'draft' : 'published';
+        $('#videoUrl').value = article.video_url || '';
+        $('#articleBreaking').checked = Boolean(article.is_breaking);
+        $('#articlePremium').checked = article.is_premium;
+        $('#articleImage').value = '';
+
+        const imagePreview = $('#editArticleImagePreview');
+        imagePreview.replaceChildren();
+        const imageUrl = safeHttpUrl(article.image_url);
+        if (imageUrl) {
+            const image = document.createElement('img');
+            image.className = 'story-editor-image';
+            image.src = imageUrl;
+            image.alt = `Current image for ${article.title || 'story'}`;
+            imagePreview.append(image);
+            imagePreview.hidden = false;
+        } else {
+            imagePreview.hidden = true;
+        }
+        $('#publishHeading').textContent = `Edit: ${article.title || 'Untitled story'}`;
+        $('#cancelArticleEditButton').hidden = false;
+        updatePublicationType();
+        setDashboardView('publish');
+        setStatus(publishStatus, 'Editing this story. Choose a replacement image only if you want to change it.', '');
+        $('#articleTitle').focus();
+        $('#articleForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const cancelArticleEdit = () => {
+        const savedWebhook = webhookInput.value;
+        $('#articleForm').reset();
+        webhookInput.value = savedWebhook;
+        editingArticle = null;
+        $('#editingArticleId').value = '';
+        $('#editArticleImagePreview').replaceChildren();
+        $('#editArticleImagePreview').hidden = true;
+        $('#publishHeading').textContent = 'Publish an article';
+        $('#cancelArticleEditButton').hidden = true;
+        $('#postPublishShareActions').hidden = true;
+        updatePublicationType();
+        if (adminUser && adminUser.email) $('#articleAuthor').value = adminUser.email;
+        setStatus(publishStatus, 'Edit cancelled.', '');
+    };
+
     const handlePublish = async (event) => {
         event.preventDefault();
         if (!$('#articleForm').reportValidity()) return;
+        const editingId = $('#editingArticleId').value;
+        const isEditing = Boolean(editingId && editingArticle && String(editingArticle.id) === editingId);
+        if (editingId && !isEditing) {
+            setStatus(publishStatus, 'Reload the selected story before saving changes.', 'error');
+            return;
+        }
+        const type = $('#publicationType').value;
+        const publicationStatus = $('#publicationStatus').value;
+        const statusChanged = isEditing && publicationStatus !== editingArticle.publication_status;
+        const shouldDistribute = publicationStatus === 'published'
+            && (!isEditing || editingArticle.publication_status === 'draft');
+        const videoUrl = $('#videoUrl').value.trim();
+        const safeVideoUrl = videoUrl ? safeHttpUrl(videoUrl) : null;
+        if (type === 'video' && !safeVideoUrl) {
+            setStatus(publishStatus, 'Enter a valid HTTP or HTTPS video URL.', 'error');
+            return;
+        }
+        let webhookUrl = null;
+        if (shouldDistribute) {
+            try {
+                webhookUrl = getWebhookUrl();
+            } catch (error) {
+                setStatus(publishStatus, errorMessage(error), 'error');
+                webhookInput.focus();
+                return;
+            }
+        }
         const file = $('#articleImage').files[0] || null;
         if (file && !['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)) {
             setStatus(publishStatus, 'Choose a JPEG, PNG, WebP, or AVIF image.', 'error');
@@ -621,11 +971,20 @@
 
         publishButton.disabled = true;
         let uploadedPath = null;
-        setStatus(publishStatus, 'Publishing article…', '');
+        let createdArticleId = null;
+        let articleSaved = false;
+        let publishedArticle = null;
+        const articleTitle = $('#articleTitle').value.trim();
+        const articleSummary = $('#articleContent').value.trim();
+        const category = $('#articleCategory').value.trim();
+        const targets = shouldDistribute ? getShareTargets(type) : [];
+        const isPremium = $('#articlePremium').checked;
+        $('#postPublishShareActions').hidden = true;
+        setStatus(publishStatus, isEditing ? 'Saving story changes…' : `Publishing ${type}…`, '');
         try {
             requireClient();
             requireAdmin();
-            let imageUrl = null;
+            let imageUrl = isEditing ? editingArticle.image_url : null;
             if (file) {
                 const extension = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : 'img';
                 uploadedPath = `${adminUser.id}/${crypto.randomUUID()}.${extension.replace(/[^a-z0-9]/g, '') || 'img'}`;
@@ -641,19 +1000,90 @@
                 imageUrl = imageData.publicUrl;
             }
 
-            const { error } = await client.from('articles').insert({
-                title: $('#articleTitle').value.trim(),
-                category: $('#articleCategory').value.trim(),
-                content: $('#articleContent').value.trim(),
+            const articleValues = {
+                title: articleTitle,
+                category,
+                content: articleSummary,
                 image_url: imageUrl,
                 author: $('#articleAuthor').value.trim(),
-                is_breaking: $('#articleBreaking').checked
-            });
-            if (error) throw error;
+                is_breaking: $('#articleBreaking').checked,
+                content_type: type,
+                video_url: type === 'video' ? safeVideoUrl : null,
+                publication_status: publicationStatus
+            };
+            if (isEditing) {
+                const { data: article, error } = await client
+                    .from('articles')
+                    .update(articleValues)
+                    .eq('id', editingId)
+                    .select('id,title,category,content_type,video_url,image_url,publication_status')
+                    .single();
+                if (error) throw error;
+                if (!article) throw new Error('The updated story could not be confirmed.');
+                articleSaved = true;
+                publishedArticle = article;
+                editingArticle = {
+                    ...editingArticle,
+                    ...articleValues,
+                    ...article
+                };
+                if (uploadedPath) {
+                    uploadedPath = null;
+                    $('#articleImage').value = '';
+                }
+                if (isPremium !== editingArticle.is_premium) {
+                    const premiumResult = isPremium
+                        ? await client.from('premium_articles').insert({
+                            article_id: editingId,
+                            marked_by: adminUser.id
+                        })
+                        : await client.from('premium_articles').delete().eq('article_id', editingId);
+                    if (premiumResult.error) throw premiumResult.error;
+                }
+                editingArticle.is_premium = isPremium;
+            } else {
+                const { data: article, error } = await client.from('articles').insert(articleValues)
+                    .select('id,title,category,content_type,video_url,image_url,publication_status').single();
+                if (error) throw error;
+                if (!article) throw new Error('The published item could not be confirmed.');
+                createdArticleId = String(article.id);
+                publishedArticle = article;
+                if (isPremium) {
+                    const { error: premiumError } = await client.from('premium_articles').insert({
+                        article_id: createdArticleId,
+                        marked_by: adminUser.id
+                    });
+                    if (premiumError) throw premiumError;
+                }
+            }
             uploadedPath = null;
         } catch (error) {
-            let message = `Publishing failed: ${errorMessage(error)}`;
-            if (uploadedPath) {
+            if (articleSaved) {
+                setStatus(publishStatus, `Story was updated, but premium access could not be synchronized: ${errorMessage(error)}`, 'error');
+                try {
+                    await loadArticles();
+                    if (statusChanged) await loadAdminOverview();
+                } catch (refreshError) {
+                    setStatus(articleStatus, `Story was updated, but the list could not be refreshed: ${errorMessage(refreshError)}`, 'error');
+                }
+                publishButton.disabled = false;
+                return;
+            }
+            let message = `${isEditing ? 'Updating story' : 'Publishing'} failed: ${errorMessage(error)}`;
+            let articleRemoved = !createdArticleId;
+            if (createdArticleId) {
+                try {
+                    const { error: deleteError } = await client
+                        .from('articles')
+                        .delete()
+                        .eq('id', createdArticleId);
+                    if (deleteError) throw deleteError;
+                    articleRemoved = true;
+                } catch (cleanupError) {
+                    message += ` The article may already be visible; cleanup failed: ${errorMessage(cleanupError)}`;
+                }
+            }
+            if (uploadedPath && articleRemoved) {
                 try {
                     const { error: cleanupError } = await client.storage.from('article-images').remove([uploadedPath]);
                     if (cleanupError) message += ` Image cleanup also failed: ${cleanupError.message}`;
@@ -666,13 +1096,73 @@
             return;
         }
 
-        $('#articleForm').reset();
-        if (adminUser.email) $('#articleAuthor').value = adminUser.email;
-        setStatus(publishStatus, 'Article published successfully.', 'success');
+        if (isEditing) {
+            cancelArticleEdit();
+        } else {
+            const savedWebhook = webhookInput.value;
+            $('#articleForm').reset();
+            webhookInput.value = savedWebhook;
+            updatePublicationType();
+            if (adminUser.email) $('#articleAuthor').value = adminUser.email;
+        }
+
+        if (publicationStatus === 'draft') {
+            setStatus(publishStatus, isEditing ? 'Draft updated successfully.' : 'Draft saved successfully.', 'success');
+        } else {
+            setStatus(
+                publishStatus,
+                shouldDistribute
+                    ? `${type === 'video' ? 'Video' : 'Article'} published successfully.`
+                    : 'Story updated successfully.',
+                'success'
+            );
+        }
+
+        if (shouldDistribute) {
+            const payload = {
+                title: articleTitle,
+                summary: articleSummary.slice(0, 1000),
+                url: createPostUrl(publishedArticle),
+                category,
+                type,
+                image_url: publishedArticle.image_url || null,
+                video_url: publishedArticle.video_url || null,
+                targets
+            };
+            if (webhookUrl) {
+                try {
+                    await postToSocialWebhook(webhookUrl, payload);
+                    setStatus(publishStatus, `${type === 'video' ? 'Video' : 'Article'} published and sent to the social webhook.`, 'success');
+                    openShareActions(
+                        publishedArticle,
+                        type,
+                        articleSummary,
+                        'The webhook accepted the distribution request. Manual share shortcuts are also available.'
+                    );
+                } catch (error) {
+                    const detail = error && error.name === 'AbortError'
+                        ? 'The webhook timed out after 8 seconds.'
+                        : `The webhook could not confirm delivery: ${errorMessage(error)}`;
+                    console.error('Publishing succeeded but social webhook delivery failed:', error);
+                    setStatus(publishStatus, `${type === 'video' ? 'Video' : 'Article'} published. ${detail} Use the manual share links below.`, 'error');
+                    openShareActions(publishedArticle, type, articleSummary, detail);
+                }
+            } else {
+                openShareActions(
+                    publishedArticle,
+                    type,
+                    articleSummary,
+                    'No webhook is configured. Use these one-click share links; copy the video caption before uploading.'
+                );
+            }
+        } else {
+            $('#postPublishShareActions').hidden = true;
+        }
         try {
             await loadArticles();
+            if (!isEditing || statusChanged) await loadAdminOverview();
         } catch (error) {
-            setStatus(articleStatus, `Article was published, but the list could not be refreshed: ${errorMessage(error)}`, 'error');
+            setStatus(articleStatus, `${isEditing ? 'Story was updated' : 'Article was published'}, but the list could not be refreshed: ${errorMessage(error)}`, 'error');
             console.error('Refreshing articles after publishing failed:', error);
         } finally {
             publishButton.disabled = false;
@@ -758,8 +1248,23 @@
     };
 
     const handleArticleAction = async (event) => {
-        const button = event.target.closest('button[data-action]');
-        if (!button) return;
+        const actionElement = event.target.closest('[data-action]');
+        if (!actionElement) return;
+        if (actionElement.dataset.action === 'edit-article') {
+            event.preventDefault();
+            actionElement.setAttribute('aria-busy', 'true');
+            try {
+                await beginArticleEdit(actionElement.dataset.id);
+            } catch (error) {
+                setStatus(articleStatus, `Story editor could not open: ${errorMessage(error)}`, 'error');
+                console.error('Loading selected story for editing failed:', error);
+            } finally {
+                actionElement.removeAttribute('aria-busy');
+            }
+            return;
+        }
+        const button = actionElement;
+        if (button.tagName !== 'BUTTON') return;
         button.disabled = true;
         try {
             requireAdmin();
@@ -914,6 +1419,11 @@
             if (!data) throw new Error('Subscription request was not updated.');
             await loadSubscriptions();
             setStatus(subscriptionsStatus, 'Subscription request updated. Verify each payment reference before activation.', 'success');
+            try {
+                await loadAdminOverview();
+            } catch (overviewError) {
+                setStatus(overviewStatus, `Subscription updated, but portal metrics could not be refreshed: ${errorMessage(overviewError)}`, 'error');
+            }
         } catch (error) {
             setStatus(subscriptionsStatus, `Subscription update failed: ${errorMessage(error)}`, 'error');
         } finally {
@@ -981,12 +1491,63 @@
     $('#year').textContent = String(new Date().getFullYear());
     $('#adminLoginForm').addEventListener('submit', handleLogin);
     $('#articleForm').addEventListener('submit', handlePublish);
+    $('#cancelArticleEditButton').addEventListener('click', cancelArticleEdit);
+    $('#publicationType').addEventListener('change', updatePublicationType);
+    webhookInput.addEventListener('change', () => {
+        try {
+            const webhookUrl = getWebhookUrl();
+            if (webhookUrl) window.localStorage.setItem(webhookStorageKey, webhookUrl);
+            else window.localStorage.removeItem(webhookStorageKey);
+            setStatus(publishStatus, 'Webhook setting saved in this browser.', 'success');
+        } catch (error) {
+            setStatus(publishStatus, errorMessage(error), 'error');
+        }
+    });
+    $('#postPublishShareLinks').addEventListener('click', async (event) => {
+        const button = event.target.closest('button[data-action="copy-video-caption"]');
+        if (!button) return;
+        button.disabled = true;
+        try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(pendingVideoCaption);
+            } else {
+                const input = document.createElement('textarea');
+                input.value = pendingVideoCaption;
+                input.setAttribute('readonly', '');
+                input.style.position = 'fixed';
+                input.style.opacity = '0';
+                document.body.append(input);
+                input.select();
+                const copied = document.execCommand('copy');
+                input.remove();
+                if (!copied) throw new Error('Clipboard access is unavailable in this browser.');
+            }
+            setStatus($('#postPublishShareStatus'), 'Video caption and article link copied.', 'success');
+        } catch (error) {
+            setStatus($('#postPublishShareStatus'), `Caption could not be copied: ${errorMessage(error)}`, 'error');
+        } finally {
+            button.disabled = false;
+        }
+    });
     $('#adForm').addEventListener('submit', handleAdPublish);
     $('#adminArticles').addEventListener('click', handleArticleAction);
     $('#adminTopics').addEventListener('click', handleTopicAction);
     $('#adminAds').addEventListener('click', handleAdAction);
     $('#adminSubscriptions').addEventListener('click', handleSubscriptionAction);
     $('#adminStorySubmissions').addEventListener('click', handleStorySubmissionAction);
+    $('#refreshAdminDataButton').addEventListener('click', async () => {
+        const button = $('#refreshAdminDataButton');
+        button.disabled = true;
+        try {
+            requireAdmin();
+            await refreshAdminData();
+        } catch (error) {
+            setStatus(overviewStatus, `Dashboard refresh failed: ${errorMessage(error)}`, 'error');
+        } finally {
+            button.disabled = false;
+        }
+    });
+    updatePublicationType();
     $('#mfaEnrollmentForm').addEventListener('submit', (event) => {
         verifyMfaCode(event, '#mfaEnrollmentForm', '#mfaEnrollmentCode', '#mfaEnrollmentButton');
     });
@@ -995,20 +1556,28 @@
     });
     document.querySelectorAll('.dashboard-nav button[data-view]').forEach((button) => {
         button.addEventListener('click', () => {
-            const view = button.dataset.view;
-            const content = $('#dashboardContent');
-            content.dataset.view = view;
-            document.querySelectorAll('.dashboard-nav button[data-view]').forEach((navButton) => {
-                navButton.classList.toggle('active', navButton === button);
-            });
-            document.querySelectorAll('.dashboard-content [data-panel]').forEach((panel) => {
-                panel.classList.toggle('active', panel.dataset.panel === view);
-            });
+            setDashboardView(button.dataset.view);
         });
+    });
+    document.querySelectorAll('[data-quick-view]').forEach((button) => {
+        button.addEventListener('click', () => {
+            setDashboardView(button.dataset.quickView);
+            const focusTarget = button.dataset.focusTarget;
+            if (focusTarget) {
+                window.setTimeout(() => {
+                    const target = document.getElementById(focusTarget);
+                    if (target) target.focus();
+                }, 0);
+            }
+        });
+    });
+    ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart'].forEach((eventName) => {
+        window.addEventListener(eventName, resetInactivityTimer, { passive: true });
     });
     $('#mfaSignOut').addEventListener('click', async () => {
         try {
             requireClient();
+            stopInactivityTimer();
             const { error } = await client.auth.signOut();
             if (error) throw error;
             adminUser = null;
@@ -1022,6 +1591,7 @@
     $('#adminSignOut').addEventListener('click', async () => {
         try {
             requireClient();
+            stopInactivityTimer();
             const { error } = await client.auth.signOut();
             if (error) throw error;
             adminUser = null;
@@ -1039,7 +1609,11 @@
                 adminUser = null;
                 mfaFactorId = null;
                 showLoginPanel();
-                if (event === 'SIGNED_OUT') setStatus(loginStatus, 'Signed out.', 'success');
+                if (event === 'SIGNED_OUT') {
+                    const message = pendingSignOutMessage || 'Signed out.';
+                    setStatus(loginStatus, message, pendingSignOutMessage ? 'error' : 'success');
+                    pendingSignOutMessage = null;
+                }
             }
         });
     }

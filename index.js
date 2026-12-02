@@ -20,7 +20,6 @@
     const accountStatusText = $('#accountStatusText');
     const accountStatusVerified = $('#accountStatusVerified');
     const subscribeButton = $('#subscribeBtn');
-    const adminDashboardButton = $('#adminDashboardBtn');
     const loginMessage = $('#loginMessage');
     const topicMessage = $('#topicMessage');
     const submitTopicButton = $('#submitTopicButton');
@@ -35,7 +34,10 @@
         postTopic: $('#postTopicModal'),
         storySubmission: $('#storySubmissionModal'),
         about: $('#aboutModal'),
+        editorial: $('#editorialModal'),
+        contact: $('#contactModal'),
         privacy: $('#privacyModal'),
+        cookies: $('#cookiesModal'),
         terms: $('#termsModal')
     };
 
@@ -46,14 +48,13 @@
     let pendingTopic = false;
     let pendingSubscribe = false;
     let pendingStory = false;
-    let adminAccessRequest = 0;
     let storyRefreshInProgress = false;
     let registrationFeeDue = true;
     let accountStatusRequestId = 0;
     let accountAccessRequestId = 0;
     let promptedSubscriptionUserId = null;
     const networkErrorMessage = 'Network error, please refresh.';
-    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|could not choose the best candidate function|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
+    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
 
     const normalizeUserMessage = (message) => {
         const text = String(message || '');
@@ -103,8 +104,8 @@
 
     const subscriptionPlans = {
         daily: { amount: 19, durationDays: 1, label: '1 Day' },
-        weekly: { amount: 49, durationDays: 7, label: 'Weekly' },
-        monthly: { amount: 99, durationDays: 30, label: 'Monthly' },
+        weekly: { amount: 99, durationDays: 7, label: 'Weekly' },
+        monthly: { amount: 299, durationDays: 30, label: 'Monthly' },
         quarterly: { amount: 199, durationDays: 90, label: '3 Months' },
         yearly: { amount: 299, durationDays: 365, label: 'Yearly' },
         premium: { amount: 499, durationDays: 365, label: 'Premium Articles' }
@@ -264,16 +265,6 @@
         }
     };
 
-    const updateAdminDashboardButton = async (user) => {
-        const requestId = ++adminAccessRequest;
-        if (adminDashboardButton) adminDashboardButton.hidden = true;
-        if (!user || !client || !adminDashboardButton) return;
-
-        const { data, error } = await client.rpc('is_sky_nation_admin');
-        if (error) throw error;
-        if (requestId === adminAccessRequest) adminDashboardButton.hidden = data !== true;
-    };
-
     const openModal = (modal) => {
         if (!modal) return;
         modal.classList.add('show');
@@ -302,7 +293,12 @@
         return titleSlug || `article-${String(article && article.id || '')}`;
     };
 
-    const articleUrl = (article) => `/article/${encodeURIComponent(articleSlug(article))}`;
+    const articleUrl = (article) => {
+        const path = `/article/${encodeURIComponent(articleSlug(article))}`;
+        return article && article.id
+            ? `${path}?id=${encodeURIComponent(String(article.id))}`
+            : path;
+    };
 
     const safeImageUrl = (value) => {
         if (!value) return null;
@@ -364,20 +360,27 @@
         card.className = featured ? 'article featured-article' : 'article news-card';
         if (article.is_breaking) card.classList.add('breaking-article');
 
+        const cardLink = document.createElement('a');
+        cardLink.className = 'article-card-link';
+        cardLink.href = articleUrl(article);
+        cardLink.setAttribute('aria-label', `Read article: ${article.title || 'Untitled story'}`);
+        card.append(cardLink);
+
         const image = document.createElement(featured ? 'figure' : 'div');
         image.className = featured ? 'featured-thumbnail' : 'news-card-image';
         appendImage(image, article.image_url, article.title || 'news story', featured ? '' : '');
-        card.append(image);
+        cardLink.append(image);
 
-        const body = featured ? document.createElement('div') : card;
+        const body = featured ? document.createElement('div') : cardLink;
         if (featured) {
             body.className = 'article-copy';
-            card.append(body);
+            cardLink.append(body);
         }
 
         const statusRow = document.createElement('div');
         statusRow.className = 'article-status-row';
         statusRow.append(makeElement('span', article.category || 'News', 'article-kicker'));
+        if (article.is_premium) statusRow.append(makeElement('span', 'Premium', 'premium-tag'));
         if (article.is_breaking) {
             statusRow.append(makeElement('span', 'Breaking', 'breaking-status'));
         }
@@ -395,8 +398,7 @@
 
         body.append(makeElement('p', article.preview || 'Read the full story for more details.'));
 
-        const readMore = makeElement('a', 'Read more', 'read-more');
-        readMore.href = articleUrl(article);
+        const readMore = makeElement('span', 'Read more', 'read-more');
         body.append(readMore);
         return card;
     };
@@ -1387,7 +1389,10 @@
         });
 
         $('#aboutLink').addEventListener('click', (event) => { event.preventDefault(); openModal(modals.about); });
+        $('#editorialLink').addEventListener('click', (event) => { event.preventDefault(); openModal(modals.editorial); });
+        $('#contactLink').addEventListener('click', (event) => { event.preventDefault(); openModal(modals.contact); });
         $('#privacyLink').addEventListener('click', (event) => { event.preventDefault(); openModal(modals.privacy); });
+        $('#cookiesLink').addEventListener('click', (event) => { event.preventDefault(); openModal(modals.cookies); });
         $('#termsLink').addEventListener('click', (event) => { event.preventDefault(); openModal(modals.terms); });
 
         $$('.close-btn, .policy-close').forEach((button) => button.addEventListener('click', closeAllModals));
@@ -1405,9 +1410,6 @@
                 activeUser = user;
                 setLoginButton(activeUser);
                 ensurePaidAccountAccess(activeUser);
-                updateAdminDashboardButton(activeUser).catch((error) => {
-                    console.error('Checking editorial access failed:', error);
-                });
             }).catch((error) => {
                 showInlineMessage(loginMessage, `Could not restore your session: ${errorMessage(error)}`, true);
             });
@@ -1417,15 +1419,14 @@
                 setLoginButton(user);
                 setSubscriptionIdentity(user);
                 window.setTimeout(() => ensurePaidAccountAccess(user), 0);
-                updateAdminDashboardButton(user).catch((error) => {
-                    console.error('Checking editorial access failed:', error);
-                });
             });
-        } else if (adminDashboardButton) {
-            adminDashboardButton.hidden = true;
         }
 
         const pageQuery = new URLSearchParams(window.location.search);
+        const requestedPlan = pageQuery.get('plan');
+        if (requestedPlan && subscriptionPlans[requestedPlan]) {
+            $('#subscribePlan').value = requestedPlan;
+        }
         if (pageQuery.get('signup') === '1') {
             pendingSubscribe = true;
             setAuthMode('signup');

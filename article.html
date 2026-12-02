@@ -9,6 +9,30 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
     <link rel="manifest" href="/site.webmanifest">
     <link rel="icon" href="/favicon.ico">
+    <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "NewsMediaOrganization",
+            "name": "The Sky Nation",
+            "url": "https://skynation.co.ke",
+            "logo": "https://skynation.co.ke/android-chrome-512x512.png",
+            "sameAs": [
+                "https://www.facebook.com/",
+                "https://x.com/theskynews01",
+                "https://youtube.com/@skynationtv-m2k?si=CYqQt5AT8f_zLEW9c",
+                "https://www.tiktok.com/@skynationtv01?is_from_webapp=1&sender_device=pc",
+                "https://wa.me/254707668915"
+            ],
+            "email": "newsroom@theskynation.co.ke",
+            "telephone": "+254707668915",
+            "address": {
+                "@type": "PostalAddress",
+                "addressLocality": "Rongai",
+                "addressRegion": "Nakuru County",
+                "addressCountry": "KE"
+            }
+        }
+    </script>
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="preconnect" href="https://ayzktzyklovilgvpiyhr.supabase.co" crossorigin>
     <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous">
@@ -34,7 +58,7 @@
             font: 16px/1.65 Inter, sans-serif;
         }
         a { color: inherit; }
-        .site-header { background: var(--navy); color: #fff; }
+        .site-header { position: sticky; top: 0; z-index: 20; background: var(--navy); color: #fff; }
         .header-inner, .page-layout, .footer-inner {
             width: 94%;
             max-width: 1400px;
@@ -232,6 +256,68 @@
             font-weight: 700;
             text-decoration: none;
         }
+        .subscription-choice-card {
+            margin-top: 1.25rem;
+            padding: 1.25rem;
+            border: 1px solid #bfdbfe;
+            border-radius: 10px;
+            background: #eff6ff;
+        }
+        .subscription-choice-card h2 { margin: 0 0 0.6rem; color: var(--navy); font-size: 1.2rem; }
+        .subscription-choice-card p { margin: 0 0 0.9rem; }
+        .subscription-plan-links { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+        .subscription-plan-links a {
+            display: inline-flex;
+            min-height: 42px;
+            align-items: center;
+            padding: 0.55rem 0.8rem;
+            border-radius: 7px;
+            color: #fff;
+            background: var(--sky);
+            font-weight: 700;
+            text-decoration: none;
+        }
+        .subscription-plan-links a:hover { background: #0369a1; }
+        .article-video { width: 100%; margin: 0 0 1.25rem; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; background: #0f172a; }
+        .article-video video, .article-video iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: inherit; }
+        .article-video-link { display: inline-block; margin-bottom: 1rem; }
+        .ad-slot { min-height: 280px; display: grid; align-content: start; gap: 0.75rem; }
+        .ad-slot-label { margin: 0; color: var(--muted); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; }
+        .policy-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            background: rgba(15, 23, 42, 0.72);
+        }
+        .policy-modal.show { display: flex; }
+        .policy-content {
+            position: relative;
+            width: min(800px, 100%);
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: clamp(1.25rem, 3vw, 2rem);
+            border-radius: 10px;
+            background: #fff;
+        }
+        .policy-close {
+            position: sticky;
+            top: 0;
+            float: right;
+            border: 0;
+            color: var(--navy);
+            background: transparent;
+            font-size: 1.6rem;
+            cursor: pointer;
+        }
+        .policy-content h2, .policy-content h3 { color: var(--navy); }
+        .policy-content p, .policy-content ul { margin: 0.6rem 0; }
+        .policy-content a { color: var(--navy); }
+        .article-footer-links, .article-footer-socials { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; margin-top: 0.75rem; }
+        .article-footer-links a, .article-footer-socials a { color: #e2e8f0; text-decoration: underline; }
         [hidden] { display: none !important; }
         .side-box { padding: 1.25rem; margin-bottom: 1.25rem; }
         .side-box h2 { margin: 0 0 0.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); color: var(--navy); font-size: 1.1rem; }
@@ -320,7 +406,7 @@
                     <span id="accountStatusText"></span>
                     <span class="account-status-verified" id="accountStatusVerified" aria-label="Verified active subscription" hidden>✓</span>
                 </span>
-                <a class="plan-action" id="articlePlanAction" href="index.html?subscribe=1">View Plans</a>
+                <a class="plan-action" id="articlePlanAction" href="/index.html?subscribe=1">Subscribe</a>
                 <a class="back-link" href="index.html">← Latest news</a>
             </div>
         </div>
@@ -358,6 +444,9 @@
                     <div class="share-actions" aria-label="Share options">
                         <a class="share-link" id="whatsappShare" target="_blank" rel="noopener noreferrer">WhatsApp</a>
                         <a class="share-link" id="xShare" target="_blank" rel="noopener noreferrer">Share on X</a>
+                        <a class="share-link" id="facebookShare" target="_blank" rel="noopener noreferrer">Facebook</a>
+                        <a class="share-link" href="https://youtube.com/@skynationtv-m2k?si=CYqQt5AT8f_zLEW9c" target="_blank" rel="noopener noreferrer">YouTube</a>
+                        <a class="share-link" href="https://www.tiktok.com/@skynationtv01?is_from_webapp=1&amp;sender_device=pc" target="_blank" rel="noopener noreferrer">TikTok</a>
                     </div>
                     <p class="engagement-status" id="engagementStatus" role="status" aria-live="polite"></p>
                 </div>
@@ -388,8 +477,56 @@
                     <li class="data-status">Loading trending stories…</li>
                 </ol>
             </section>
+            <section class="side-box ad-slot" aria-label="Advertisement">
+                <p class="ad-slot-label">Advertisement</p>
+            </section>
         </aside>
     </main>
-    <footer><div class="footer-inner">© <span id="year"></span> The Sky Nation</div></footer>
+    <div class="policy-modal" id="premiumPlanModal" role="dialog" aria-modal="true" aria-labelledby="premiumPlanTitle" hidden>
+        <div class="policy-content">
+            <button class="policy-close" id="closePremiumPlanModal" type="button" aria-label="Close subscription choices">&times;</button>
+            <div id="premiumPlanModalContent"></div>
+            <p>Checkout uses M-Pesa STK Push by default. Sign in or create an account to continue.</p>
+        </div>
+    </div>
+    <footer>
+        <div class="footer-inner">
+            <p>© <span id="year"></span> The Sky Nation</p>
+            <nav class="article-footer-links" aria-label="About and policies">
+                <a href="#" class="article-policy-trigger" data-modal="aboutPolicyModal">About Us</a>
+                <a href="#" class="article-policy-trigger" data-modal="editorialPolicyModal">Editorial Policy &amp; Corrections</a>
+                <a href="#" class="article-policy-trigger" data-modal="contactPolicyModal">Contact Us</a>
+                <a href="#" class="article-policy-trigger" data-modal="privacyPolicyModal">Privacy Policy</a>
+                <a href="#" class="article-policy-trigger" data-modal="cookiePolicyModal">Cookie Policy</a>
+                <a href="#" class="article-policy-trigger" data-modal="termsPolicyModal">Terms &amp; Conditions</a>
+            </nav>
+            <div class="article-footer-socials" aria-label="Official social links">
+                <a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook</a>
+                <a href="https://x.com/theskynews01" target="_blank" rel="noopener noreferrer">X</a>
+                <a href="https://youtube.com/@skynationtv-m2k?si=CYqQt5AT8f_zLEW9c" target="_blank" rel="noopener noreferrer">YouTube</a>
+                <a href="https://www.tiktok.com/@skynationtv01?is_from_webapp=1&amp;sender_device=pc" target="_blank" rel="noopener noreferrer">TikTok</a>
+                <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">WhatsApp +254707668915</a>
+            </div>
+            <p>Editorial: <a href="mailto:newsroom@theskynation.co.ke">newsroom@theskynation.co.ke</a> · Rongai, Nakuru County, Kenya</p>
+        </div>
+    </footer>
+    <section class="policy-modal" id="aboutPolicyModal" role="dialog" aria-modal="true" aria-labelledby="aboutPolicyTitle" hidden>
+        <div class="policy-content"><button class="policy-close" type="button" aria-label="Close About Us">&times;</button><h2 id="aboutPolicyTitle">About The Sky Nation</h2><p>The Sky Nation is an independent digital newsroom serving readers in Kenya and beyond. We publish timely reporting, explainers, analysis, and community stories to help readers understand issues affecting their lives.</p><p>Our mission is to report accurately, fairly, and independently; distinguish verified facts from commentary and sponsored material; and correct significant errors transparently.</p></div>
+    </section>
+    <section class="policy-modal" id="editorialPolicyModal" role="dialog" aria-modal="true" aria-labelledby="editorialPolicyTitle" hidden>
+        <div class="policy-content"><button class="policy-close" type="button" aria-label="Close editorial policy">&times;</button><h2 id="editorialPolicyTitle">Editorial Policy &amp; Corrections</h2><p>Our newsroom seeks to publish accurate, fair, independent journalism. We verify information with reliable sources, seek responses from people or organizations criticized, and distinguish reporting from opinion. Sponsored content and advertising must be identified and kept separate from editorial decisions.</p><p>When we discover a material factual error, we review it promptly and correct or update the story with a clear note where appropriate. Readers may request review by emailing <a href="mailto:newsroom@theskynation.co.ke">newsroom@theskynation.co.ke</a> with the article link and supporting details.</p></div>
+    </section>
+    <section class="policy-modal" id="contactPolicyModal" role="dialog" aria-modal="true" aria-labelledby="contactPolicyTitle" hidden>
+        <div class="policy-content"><button class="policy-close" type="button" aria-label="Close contact details">&times;</button><h2 id="contactPolicyTitle">Contact Us</h2><p><strong>Editorial and corrections:</strong> <a href="mailto:newsroom@theskynation.co.ke">newsroom@theskynation.co.ke</a></p><p><strong>Newsroom location:</strong> Rongai, Nakuru County, Kenya.</p><p><strong>WhatsApp:</strong> <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">+254707668915</a></p></div>
+    </section>
+    <section class="policy-modal" id="privacyPolicyModal" role="dialog" aria-modal="true" aria-labelledby="privacyPolicyTitle" hidden>
+        <div class="policy-content"><button class="policy-close" type="button" aria-label="Close privacy policy">&times;</button><h2 id="privacyPolicyTitle">Privacy Policy</h2><p>We use account and contact information, comments, contribution submissions, payment references, and basic technical information to operate the site, provide subscriptions, respond to inquiries, protect the service, and improve content. Payment providers process transactions; do not send card security codes by email or WhatsApp.</p><p>Google AdSense and other third-party advertising partners may use cookies or similar technologies to serve and measure ads, including personalized ads based on visits to this or other websites. Opt out of Google's personalized advertising at <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>, or review <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer">industry opt-out choices</a>. You can also manage cookies in your browser. We retain information as needed for service, legal, and security purposes and use reasonable safeguards.</p><p>Privacy questions: <a href="mailto:newsroom@theskynation.co.ke">newsroom@theskynation.co.ke</a>.</p></div>
+    </section>
+    <section class="policy-modal" id="cookiePolicyModal" role="dialog" aria-modal="true" aria-labelledby="cookiePolicyTitle" hidden>
+        <div class="policy-content"><button class="policy-close" type="button" aria-label="Close cookie policy">&times;</button><h2 id="cookiePolicyTitle">Cookie Policy</h2><p>Cookies and similar technologies may support essential site functions, account sessions, security, measurement, and advertising. Google AdSense and other advertising partners may set or read cookies to deliver and measure ads, including personalized advertising.</p><p>Manage Google's ad personalization at <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">adssettings.google.com</a>, use <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer">aboutads.info/choices</a>, or control cookies through your browser. Blocking essential cookies may affect sign-in and other site features.</p></div>
+    </section>
+    <section class="policy-modal" id="termsPolicyModal" role="dialog" aria-modal="true" aria-labelledby="termsPolicyTitle" hidden>
+        <div class="policy-content"><button class="policy-close" type="button" aria-label="Close terms">&times;</button><h2 id="termsPolicyTitle">Terms &amp; Conditions</h2><p>By using this site, you agree to these terms and our Privacy and Cookie Policies. Use the site lawfully; do not disrupt security or availability, post unlawful or deceptive material, or submit content you do not have the right to share. We may moderate or remove content.</p><p>Site content is for general information and may be updated or corrected. Subscription plan prices, duration, and access are shown at checkout; payments are subject to provider verification. We may suspend access for misuse or as required by law. Service availability is not guaranteed. Contact <a href="mailto:newsroom@theskynation.co.ke">newsroom@theskynation.co.ke</a> with questions.</p></div>
+    </section>
 </body>
 </html>
