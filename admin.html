@@ -347,10 +347,10 @@
                         <div class="field">
                             <label for="shareWebhookUrl">Optional webhook URL</label>
                             <input id="shareWebhookUrl" type="url" maxlength="2048" placeholder="https://hook.make.com/...">
-                            <small>Saved in this browser only. Make.com, Zapier, or Buffer webhook endpoints can receive a post payload. If omitted, share shortcuts appear after publishing.</small>
+                            <small>Saved in this browser only. Add a Make.com, Zapier, or Buffer webhook to automatically distribute newly published articles. For articles, the payload contains the headline, article link, image URL, and selected destinations. Without a webhook, share shortcuts appear after publishing.</small>
                         </div>
                         <div class="share-targets">
-                            <label class="checkbox-field"><input type="checkbox" id="shareArticleWhatsApp" checked> Articles: WhatsApp Channel</label>
+                            <label class="checkbox-field"><input type="checkbox" id="shareArticleWhatsApp"> Articles: WhatsApp Channel</label>
                             <label class="checkbox-field"><input type="checkbox" id="shareArticleFacebook" checked> Articles: Facebook Page</label>
                             <label class="checkbox-field"><input type="checkbox" id="shareArticleX" checked> Articles: X (Twitter)</label>
                             <label class="checkbox-field"><input type="checkbox" id="shareVideoTikTok" checked> Videos: TikTok</label>

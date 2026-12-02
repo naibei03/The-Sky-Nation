@@ -1119,16 +1119,23 @@
         }
 
         if (shouldDistribute) {
-            const payload = {
-                title: articleTitle,
-                summary: articleSummary.slice(0, 1000),
-                url: createPostUrl(publishedArticle),
-                category,
-                type,
-                image_url: publishedArticle.image_url || null,
-                video_url: publishedArticle.video_url || null,
-                targets
-            };
+            const payload = type === 'video'
+                ? {
+                    title: articleTitle,
+                    summary: articleSummary.slice(0, 1000),
+                    url: createPostUrl(publishedArticle),
+                    category,
+                    type,
+                    image_url: publishedArticle.image_url || null,
+                    video_url: publishedArticle.video_url || null,
+                    targets
+                }
+                : {
+                    title: articleTitle,
+                    url: createPostUrl(publishedArticle),
+                    image_url: publishedArticle.image_url || null,
+                    targets: targets.filter((target) => target === 'facebook_page' || target === 'x')
+                };
             if (webhookUrl) {
                 try {
                     await postToSocialWebhook(webhookUrl, payload);
