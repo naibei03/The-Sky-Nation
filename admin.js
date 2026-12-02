@@ -383,6 +383,11 @@
 
             const actions = document.createElement('div');
             actions.className = 'item-actions';
+            const editButton = makeElement('button', 'Edit details', 'secondary');
+            editButton.type = 'button';
+            editButton.dataset.action = 'edit-article';
+            editButton.dataset.id = String(article.id);
+            actions.append(editButton);
             if (article.publication_status === 'published') {
                 const viewLiveLink = makeElement('a', 'View Live', 'button secondary');
                 viewLiveLink.href = createPostUrl(article);
