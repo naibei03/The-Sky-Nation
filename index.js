@@ -563,7 +563,7 @@
                 if (!spotlightPaused && !document.hidden && spotlightStories.length > 1) {
                     showSpotlight(spotlightIndex + 1);
                 }
-            }, 5000);
+            }, 3000);
         }
     };
 
