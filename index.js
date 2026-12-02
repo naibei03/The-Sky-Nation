@@ -5,11 +5,16 @@
     const client = window.skyNationSupabase;
     const $ = (selector, context = document) => context.querySelector(selector);
     const $$ = (selector, context = document) => Array.from(context.querySelectorAll(selector));
-    const articleContainer = $('#articleContainer');
     const homepageStatus = $('#homepageStatus');
-    const trendingList = $('#trendingList');
-    const topicItems = $('#topicItems');
-    const adsList = $('#adsList');
+    const showcaseViewport = $('#showcaseViewport');
+    const showcaseSlide = $('#showcaseSlide');
+    const showcaseDots = $('#showcaseDots');
+    const latestShowcase = $('#latestShowcase');
+    const highlightsSection = $('#topHighlights');
+    const highlightsContainer = $('#highlightsContainer');
+    const archiveSection = $('#newsArchive');
+    const archiveContainer = $('#archiveContainer');
+    const archiveButton = $('#browseAllNews');
     const breakingNews = $('#breakingNews');
     const breakingNewsLink = $('#breakingNewsLink');
     const breakingNewsCopy = $('#breakingNewsCopy');
@@ -42,7 +47,14 @@
     };
 
     let articles = [];
-    let activeCategory = 'all';
+    let activeCategory = 'news';
+    let spotlightStories = [];
+    let spotlightIndex = 0;
+    let spotlightTransitionTimer = null;
+    let spotlightTransitionId = 0;
+    let spotlightPaused = false;
+    let spotlightTouchStartX = null;
+    let archiveExpanded = false;
     let activeUser = null;
     let authMode = 'login';
     let pendingTopic = false;
@@ -294,10 +306,7 @@
     };
 
     const articleUrl = (article) => {
-        const path = `/article/${encodeURIComponent(articleSlug(article))}`;
-        return article && article.id
-            ? `${path}?id=${encodeURIComponent(String(article.id))}`
-            : path;
+        return `/article/${encodeURIComponent(articleSlug(article))}`;
     };
 
     const safeImageUrl = (value) => {
@@ -310,17 +319,6 @@
         }
     };
 
-    const safeWebUrl = (value) => {
-        try {
-            const url = new URL(String(value));
-            return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
-        } catch (error) {
-            return null;
-        }
-    };
-
-    const normalizeAuthor = (value) => String(value || '').replace(/^(?:by(?:\s*:\s*|\s+))+/i, '').trim() || 'News Team';
-
     const normalizeKenyanMobile = (value) => {
         const digits = String(value || '').replace(/\D/g, '');
         if (/^254[17]\d{8}$/.test(digits)) return `+${digits}`;
@@ -328,25 +326,17 @@
         return null;
     };
 
-    const appendImage = (container, imageUrl, title, className) => {
-        const url = safeImageUrl(imageUrl);
-        if (!url) {
-            container.append(makeElement('span', 'Image unavailable', 'image-placeholder'));
-            return;
-        }
-        const image = document.createElement('img');
-        image.src = url;
-        image.alt = `Illustrative image for ${title}`;
-        image.loading = 'lazy';
-        image.className = className || '';
-        container.append(image);
-    };
-
-    const formatDate = (value) => {
+    const formatTimestamp = (value) => {
         const date = new Date(value);
         return Number.isNaN(date.getTime())
             ? 'Date unavailable'
-            : date.toLocaleDateString('en-KE', { year: 'numeric', month: 'long', day: 'numeric' });
+            : date.toLocaleString('en-KE', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit'
+            });
     };
 
     const newestFirst = (items) => [...items].sort((a, b) => {
@@ -355,147 +345,226 @@
         return (Number.isNaN(bTime) ? 0 : bTime) - (Number.isNaN(aTime) ? 0 : aTime);
     });
 
-    const makeArticleCard = (article, featured, latest) => {
-        const card = document.createElement('article');
-        card.className = featured ? 'article featured-article' : 'article news-card';
-        if (article.is_breaking) card.classList.add('breaking-article');
-
-        const cardLink = document.createElement('a');
-        cardLink.className = 'article-card-link';
-        cardLink.href = articleUrl(article);
-        cardLink.setAttribute('aria-label', `Read article: ${article.title || 'Untitled story'}`);
-        card.append(cardLink);
-
-        const image = document.createElement(featured ? 'figure' : 'div');
-        image.className = featured ? 'featured-thumbnail' : 'news-card-image';
-        appendImage(image, article.image_url, article.title || 'news story', featured ? '' : '');
-        cardLink.append(image);
-
-        const body = featured ? document.createElement('div') : cardLink;
-        if (featured) {
-            body.className = 'article-copy';
-            cardLink.append(body);
+    const appendCardImage = (container, article, className, loading = 'lazy') => {
+        const imageUrl = safeImageUrl(article.image_url);
+        if (!imageUrl) {
+            container.append(makeElement('span', 'Image unavailable', 'image-placeholder'));
+            return;
         }
+        const image = document.createElement('img');
+        image.className = className;
+        image.src = imageUrl;
+        image.alt = `Illustrative image for ${article.title || 'news story'}`;
+        image.loading = loading;
+        if (loading === 'eager') image.fetchPriority = 'high';
+        container.append(image);
+    };
 
-        const statusRow = document.createElement('div');
-        statusRow.className = 'article-status-row';
-        statusRow.append(makeElement('span', article.category || 'News', 'article-kicker'));
-        if (article.is_premium) statusRow.append(makeElement('span', 'Premium', 'premium-tag'));
-        if (article.is_breaking) {
-            statusRow.append(makeElement('span', 'Breaking', 'breaking-status'));
+    const createSpotlightStory = (article) => {
+        const link = document.createElement('a');
+        link.className = 'spotlight-story';
+        link.href = articleUrl(article);
+        link.setAttribute('aria-label', `Read story: ${article.title || 'Untitled story'}`);
+
+        const image = makeElement('figure', undefined, 'spotlight-image');
+        appendCardImage(image, article, '', 'eager');
+        const copy = makeElement('div', undefined, 'spotlight-copy');
+        copy.append(makeElement('span', article.category || 'News', 'spotlight-category'));
+        copy.append(makeElement('h3', article.title || 'Untitled story'));
+        const timestamp = makeElement('time', formatTimestamp(article.created_at), 'spotlight-meta');
+        if (article.created_at) timestamp.dateTime = article.created_at;
+        copy.append(timestamp);
+        copy.append(makeElement('span', 'Read Story →', 'spotlight-read'));
+        link.append(image, copy);
+        return link;
+    };
+
+    const renderSpotlightDots = () => {
+        showcaseDots.replaceChildren();
+        spotlightStories.forEach((article, index) => {
+            const dot = document.createElement('button');
+            dot.className = 'showcase-dot';
+            dot.type = 'button';
+            dot.setAttribute('role', 'tab');
+            dot.setAttribute('aria-selected', String(index === spotlightIndex));
+            dot.setAttribute('aria-label', `Show story ${index + 1}: ${article.title || 'Untitled story'}`);
+            dot.addEventListener('click', () => showSpotlight(index));
+            showcaseDots.append(dot);
+        });
+        const disableControls = spotlightStories.length < 2;
+        $('#spotlightPrevious').disabled = disableControls;
+        $('#spotlightNext').disabled = disableControls;
+    };
+
+    const showSpotlight = (nextIndex, animate = true) => {
+        if (!spotlightStories.length) return;
+        const index = (nextIndex + spotlightStories.length) % spotlightStories.length;
+        if (spotlightTransitionTimer !== null) {
+            window.clearTimeout(spotlightTransitionTimer);
+            spotlightTransitionTimer = null;
         }
-        if (latest) {
-            statusRow.append(makeElement('span', 'Latest', 'latest-status'));
+        spotlightIndex = index;
+        renderSpotlightDots();
+
+        const transitionId = ++spotlightTransitionId;
+        const paint = () => {
+            if (transitionId !== spotlightTransitionId) return;
+            showcaseSlide.replaceChildren(createSpotlightStory(spotlightStories[spotlightIndex]));
+            showcaseSlide.className = animate ? 'spotlight-slide is-entering' : 'spotlight-slide';
+            if (animate) {
+                window.requestAnimationFrame(() => {
+                    window.requestAnimationFrame(() => {
+                        if (transitionId === spotlightTransitionId) showcaseSlide.classList.remove('is-entering');
+                    });
+                });
+            }
+        };
+
+        if (animate && showcaseSlide.firstElementChild) {
+            showcaseSlide.classList.remove('is-entering');
+            showcaseSlide.classList.add('is-exiting');
+            spotlightTransitionTimer = window.setTimeout(() => {
+                spotlightTransitionTimer = null;
+                paint();
+            }, 240);
+        } else {
+            paint();
         }
-        body.append(statusRow);
-        const title = makeElement('h3', article.title || 'Untitled story');
-        body.append(title);
-        body.append(makeElement(
-            'div',
-            `Published: ${formatDate(article.created_at)} | By: ${normalizeAuthor(article.author)}`,
-            'article-meta'
-        ));
+    };
 
-        body.append(makeElement('p', article.preview || 'Read the full story for more details.'));
-
-        const readMore = makeElement('span', 'Read more', 'read-more');
-        body.append(readMore);
+    const createHighlightCard = (article) => {
+        const card = document.createElement('a');
+        card.className = 'highlight-card';
+        card.href = articleUrl(article);
+        card.setAttribute('aria-label', `Read story: ${article.title || 'Untitled story'}`);
+        const image = makeElement('div', undefined, 'highlight-image');
+        appendCardImage(image, article, '');
+        card.append(image);
+        const copy = makeElement('div', undefined, 'highlight-copy');
+        copy.append(makeElement('span', article.category || 'News', 'highlight-category'));
+        copy.append(makeElement('h3', article.title || 'Untitled story'));
+        card.append(copy);
         return card;
     };
 
-    const renderArticles = (items) => {
-        articleContainer.replaceChildren();
+    const createArchiveCard = (article) => {
+        const card = document.createElement('a');
+        card.className = 'archive-card';
+        card.href = articleUrl(article);
+        const image = makeElement('div', undefined, 'archive-image');
+        appendCardImage(image, article, '');
+        const copy = document.createElement('div');
+        copy.append(makeElement('span', article.category || 'News'));
+        copy.append(makeElement('h3', article.title || 'Untitled story'));
+        card.append(image, copy);
+        return card;
+    };
+
+    const categoryLabels = {
+        news: 'Latest News',
+        politics: 'Politics',
+        business: 'Business',
+        sports: 'Sports',
+        opinion: 'Opinion',
+        videos: 'Videos',
+        breaking: 'Live & Breaking Stories'
+    };
+
+    const getCategoryArticles = () => {
+        if (activeCategory === 'breaking') return articles.filter((article) => article.is_breaking);
+        if (activeCategory === 'videos') return articles.filter((article) => String(article.content_type || '').toLowerCase() === 'video');
+        if (activeCategory === 'news') return articles.filter((article) => String(article.content_type || '').toLowerCase() !== 'video');
+        return articles.filter((article) => String(article.category || '').toLowerCase() === activeCategory);
+    };
+
+    const renderArchive = (items) => {
+        archiveContainer.replaceChildren();
         if (!items.length) {
-            const message = activeCategory === 'breaking'
-                ? 'No live or breaking stories right now.'
-                : 'No published articles in this section yet.';
-            articleContainer.append(makeElement('p', message, 'data-status'));
+            archiveContainer.append(makeElement('p', 'No published stories in this category yet.', 'data-status'));
             return;
         }
+        items.forEach((article) => archiveContainer.append(createArchiveCard(article)));
+    };
 
-        const sortedItems = newestFirst(items);
-        articleContainer.append(makeArticleCard(sortedItems[0], true, true));
-        if (sortedItems.length > 1) {
-            articleContainer.append(makeElement('h2', 'More News', 'more-news-title'));
-            sortedItems.slice(1).forEach((article) => {
-                articleContainer.append(makeArticleCard(article, false, false));
-            });
+    const renderPortal = () => {
+        const sortedItems = newestFirst(getCategoryArticles());
+        const previousStoryId = spotlightStories[spotlightIndex] && spotlightStories[spotlightIndex].id;
+        spotlightStories = sortedItems.slice(0, 5);
+        const preservedIndex = spotlightStories.findIndex((article) => String(article.id) === String(previousStoryId));
+        spotlightIndex = preservedIndex >= 0 ? preservedIndex : 0;
+
+        if (spotlightStories.length) {
+            showSpotlight(spotlightIndex, false);
+        } else {
+            if (spotlightTransitionTimer !== null) {
+                window.clearTimeout(spotlightTransitionTimer);
+                spotlightTransitionTimer = null;
+            }
+            spotlightTransitionId += 1;
+            spotlightStories = [];
+            showcaseSlide.className = 'spotlight-slide';
+            showcaseSlide.replaceChildren(makeElement(
+                'p',
+                activeCategory === 'breaking' ? 'No breaking stories are available right now.' : 'No published stories in this category yet.',
+                'data-status'
+            ));
+            showcaseDots.replaceChildren();
+            $('#spotlightPrevious').disabled = true;
+            $('#spotlightNext').disabled = true;
+        }
+
+        const highlights = sortedItems.slice(5, 9);
+        highlightsContainer.replaceChildren(...highlights.map(createHighlightCard));
+        highlightsSection.hidden = highlights.length === 0;
+        currentCategory.textContent = categoryLabels[activeCategory] || 'Latest News';
+        $$('.nav-link').forEach((link) => {
+            const selected = link.dataset.category === activeCategory;
+            link.classList.toggle('active', selected);
+            if (selected) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
+        });
+        if (archiveExpanded) {
+            archiveSection.hidden = false;
+            $('#newsArchiveTitle').textContent = `All ${categoryLabels[activeCategory] || 'News'}`;
+            renderArchive(sortedItems);
+        } else {
+            archiveSection.hidden = true;
+            archiveContainer.replaceChildren();
         }
     };
 
-    const renderTrending = (items) => {
-        trendingList.replaceChildren();
-        if (!items.length) {
-            trendingList.append(makeElement('li', 'No trending stories yet.', 'data-status'));
-            return;
-        }
-        items.forEach((article) => {
-            const item = document.createElement('li');
-            const link = makeElement('a', article.title || 'Untitled story');
-            link.href = articleUrl(article);
-            item.append(link);
-            trendingList.append(item);
+    const setupSpotlight = () => {
+        $('#spotlightPrevious').addEventListener('click', () => showSpotlight(spotlightIndex - 1));
+        $('#spotlightNext').addEventListener('click', () => showSpotlight(spotlightIndex + 1));
+        latestShowcase.addEventListener('mouseenter', () => { spotlightPaused = true; });
+        latestShowcase.addEventListener('mouseleave', () => { spotlightPaused = false; });
+        latestShowcase.addEventListener('focusin', () => { spotlightPaused = true; });
+        latestShowcase.addEventListener('focusout', (event) => {
+            if (!latestShowcase.contains(event.relatedTarget)) spotlightPaused = false;
         });
-    };
-
-    const renderTopics = (items) => {
-        topicItems.replaceChildren();
-        if (!items.length) {
-            topicItems.append(makeElement('li', 'No reader topics have been submitted yet.', 'data-status'));
-            return;
+        showcaseViewport.addEventListener('touchstart', (event) => {
+            spotlightPaused = true;
+            spotlightTouchStartX = event.changedTouches[0] ? event.changedTouches[0].clientX : null;
+        }, { passive: true });
+        showcaseViewport.addEventListener('touchend', (event) => {
+            const endX = event.changedTouches[0] ? event.changedTouches[0].clientX : null;
+            if (spotlightTouchStartX !== null && endX !== null && Math.abs(endX - spotlightTouchStartX) > 45) {
+                showSpotlight(spotlightIndex + (endX < spotlightTouchStartX ? 1 : -1));
+            }
+            spotlightTouchStartX = null;
+            spotlightPaused = false;
+        }, { passive: true });
+        showcaseViewport.addEventListener('touchcancel', () => {
+            spotlightTouchStartX = null;
+            spotlightPaused = false;
+        }, { passive: true });
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            window.setInterval(() => {
+                if (!spotlightPaused && !document.hidden && spotlightStories.length > 1) {
+                    showSpotlight(spotlightIndex + 1);
+                }
+            }, 5000);
         }
-        items.forEach((topic) => {
-            const item = document.createElement('li');
-            item.append(makeElement('strong', topic.title || 'Untitled topic'));
-            const body = String(topic.body || '').trim();
-            if (body) {
-                const excerpt = body.length > 180 ? `${body.slice(0, 177)}…` : body;
-                item.append(makeElement('p', excerpt));
-            }
-            item.append(makeElement('p', `Submitted ${formatDate(topic.created_at)}`));
-            topicItems.append(item);
-        });
-    };
-
-    const renderAds = (items) => {
-        adsList.replaceChildren();
-        if (!items.length) {
-            adsList.append(makeElement('p', 'No active advertisements at this time.', 'data-status'));
-            return;
-        }
-
-        items.forEach((ad) => {
-            const targetUrl = safeWebUrl(ad.target_url);
-            const card = document.createElement(targetUrl ? 'a' : 'article');
-            card.className = 'live-ad-card';
-            if (targetUrl) {
-                card.href = targetUrl;
-                card.target = '_blank';
-                card.rel = 'noopener noreferrer sponsored';
-                card.setAttribute('aria-label', `${ad.title || 'Advertisement'} (opens in a new tab)`);
-            }
-
-            const label = makeElement('p', 'ADVERTISEMENT', 'live-ad-label');
-            card.append(label);
-            const imageUrl = safeImageUrl(ad.image_url);
-            if (imageUrl) {
-                const image = document.createElement('img');
-                image.className = 'live-ad-image';
-                image.src = imageUrl;
-                image.alt = ad.title ? `Advertisement: ${ad.title}` : 'Advertisement';
-                image.loading = 'lazy';
-                card.append(image);
-            }
-
-            const copy = document.createElement('div');
-            copy.className = 'live-ad-copy';
-            copy.append(makeElement('p', ad.title || 'Sponsored content', 'live-ad-title'));
-            const text = String(ad.body || '').trim();
-            if (text) copy.append(makeElement('p', text, 'live-ad-text'));
-            if (!targetUrl) copy.append(makeElement('p', 'This advertisement has an invalid destination link.', 'ad-link-warning'));
-            card.append(copy);
-            adsList.append(card);
-        });
     };
 
     const loadArticles = async (silent = false) => {
@@ -505,12 +574,7 @@
         if (error) throw error;
         if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         articles = data;
-        const filteredArticles = activeCategory === 'all'
-            ? articles
-            : activeCategory === 'breaking'
-                ? articles.filter((article) => article.is_breaking)
-                : articles.filter((article) => String(article.category || '').toLowerCase() === activeCategory.toLowerCase());
-        renderArticles(filteredArticles);
+        renderPortal();
         const breakingArticles = newestFirst(articles.filter((article) => article.is_breaking));
         if (breakingArticles.length) {
             const track = $('#breakingNewsTrack');
@@ -545,55 +609,14 @@
         if (!navigator.onLine || storyRefreshInProgress || document.hidden || !client) return;
         storyRefreshInProgress = true;
         try {
-            const results = await Promise.allSettled([loadArticles(true), loadTrending()]);
+            const results = await Promise.allSettled([loadArticles(true)]);
             if (results[0].status === 'rejected') {
                 showStatus(homepageStatus, `Automatic story refresh failed: ${errorMessage(results[0].reason)}`, true);
                 console.error('Automatically refreshing stories failed:', results[0].reason);
             }
-            if (results[1].status === 'rejected') {
-                console.error('Automatically refreshing trending stories failed:', results[1].reason);
-            }
         } finally {
             storyRefreshInProgress = false;
         }
-    };
-
-    const loadTrending = async () => {
-        if (!client) throw new Error(networkErrorMessage);
-        const { data, error } = await client
-            .from('articles')
-            .select('id,title,views,created_at')
-            .order('views', { ascending: false, nullsFirst: false })
-            .order('created_at', { ascending: false })
-            .limit(5);
-        if (error) throw error;
-        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
-        renderTrending(data);
-    };
-
-    const loadTopics = async () => {
-        if (!client) throw new Error(networkErrorMessage);
-        const { data, error } = await client
-            .from('topics')
-            .select('id,title,body,created_at')
-            .order('created_at', { ascending: false })
-            .limit(5);
-        if (error) throw error;
-        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
-        renderTopics(data);
-    };
-
-    const loadAds = async () => {
-        if (!client) throw new Error(networkErrorMessage);
-        const { data, error } = await client
-            .from('ads')
-            .select('id,title,target_url,image_url,body,is_active,created_at')
-            .eq('is_active', true)
-            .order('created_at', { ascending: false })
-            .limit(5);
-        if (error) throw error;
-        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
-        renderAds(data);
     };
 
     const setAuthMode = (mode) => {
@@ -739,33 +762,33 @@
         Object.values(modals).forEach((modal) => {
             if (modal) modal.setAttribute('aria-hidden', 'true');
         });
-        articleContainer.replaceChildren(makeElement('p', 'Loading the latest articles…', 'data-status'));
+        const requestedCategory = new URLSearchParams(window.location.search).get('category');
+        if (requestedCategory && Object.prototype.hasOwnProperty.call(categoryLabels, requestedCategory.toLowerCase())) {
+            activeCategory = requestedCategory.toLowerCase();
+        }
+        currentCategory.textContent = categoryLabels[activeCategory] || 'Latest News';
+        setupSpotlight();
+        archiveButton.addEventListener('click', () => {
+            archiveExpanded = !archiveExpanded;
+            archiveButton.setAttribute('aria-expanded', String(archiveExpanded));
+            archiveButton.textContent = archiveExpanded ? 'Hide News Archive ↑' : 'Browse All News →';
+            archiveSection.hidden = !archiveExpanded;
+            if (archiveExpanded) renderArchive(newestFirst(getCategoryArticles()));
+            else archiveContainer.replaceChildren();
+        });
+        $('#portalSubscribeBtn').addEventListener('click', (event) => {
+            event.preventDefault();
+            subscribeButton.click();
+        });
 
         if (!client) {
             showStatus(homepageStatus, networkErrorMessage, true);
-            renderArticles([]);
-            renderTrending([]);
-            renderTopics([]);
-            renderAds([]);
+            renderPortal();
         } else {
             loadArticles().catch((error) => {
-                articleContainer.replaceChildren(makeElement('p', normalizeUserMessage(`Could not load articles: ${errorMessage(error)}`), 'data-status'));
+                renderPortal();
                 showStatus(homepageStatus, `Article service error: ${errorMessage(error)}`, true);
                 console.error('Loading articles failed:', error);
-            });
-            loadTrending().catch((error) => {
-                renderTrending([]);
-                const message = makeElement('li', normalizeUserMessage(`Could not load trending stories: ${errorMessage(error)}`), 'data-status');
-                trendingList.replaceChildren(message);
-                console.error('Loading trending stories failed:', error);
-            });
-            loadTopics().catch((error) => {
-                topicItems.replaceChildren(makeElement('li', normalizeUserMessage(`Could not load reader topics: ${errorMessage(error)}`), 'data-status'));
-                console.error('Loading reader topics failed:', error);
-            });
-            loadAds().catch((error) => {
-                adsList.replaceChildren(makeElement('p', normalizeUserMessage(`Could not load advertisements: ${errorMessage(error)}`), 'data-status'));
-                console.error('Loading advertisements failed:', error);
             });
             window.setInterval(refreshPublishedStories, 30000);
             document.addEventListener('visibilitychange', () => {
@@ -1187,16 +1210,6 @@
                 if (error) throw error;
                 this.reset();
                 showInlineMessage(topicMessage, 'Your topic has been submitted.', false);
-                try {
-                    await loadTopics();
-                } catch (error) {
-                    showInlineMessage(
-                        topicMessage,
-                        `Your topic was submitted, but the topic list could not be refreshed: ${errorMessage(error)}`,
-                        true
-                    );
-                    console.error('Refreshing topics after submission failed:', error);
-                }
             } catch (error) {
                 showInlineMessage(topicMessage, `Topic submission failed: ${errorMessage(error)}`, true);
             } finally {
@@ -1322,16 +1335,8 @@
         $$('.nav-link').forEach((link) => {
             link.addEventListener('click', (event) => {
                 event.preventDefault();
-                $$('.nav-link').forEach((item) => item.classList.remove('active'));
-                link.classList.add('active');
-                activeCategory = link.dataset.category === 'home' || link.dataset.category === 'news'
-                    ? 'all'
-                    : link.textContent.trim();
-                currentCategory.textContent = activeCategory === 'all' ? 'Latest Articles' : activeCategory;
-                const filtered = activeCategory === 'all'
-                    ? articles
-                    : articles.filter((article) => String(article.category || '').toLowerCase() === activeCategory.toLowerCase());
-                renderArticles(filtered);
+                activeCategory = link.dataset.category;
+                renderPortal();
                 if (!articles.length) showStatus(homepageStatus, 'Loading the latest articles…', false);
             });
         });
@@ -1339,9 +1344,7 @@
         $('#liveUpdatesBtn').addEventListener('click', (event) => {
             event.preventDefault();
             activeCategory = 'breaking';
-            $$('.nav-link').forEach((item) => item.classList.remove('active'));
-            currentCategory.textContent = 'Live & Breaking Stories';
-            renderArticles(articles.filter((article) => article.is_breaking));
+            renderPortal();
             $('#latestArticles').scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
 

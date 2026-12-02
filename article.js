@@ -8,7 +8,6 @@
     const story = $('#story');
     const readerGate = $('#readerGate');
     const relatedSection = $('#relatedSection');
-    const trendingList = $('#trendingList');
     const accountStatusBadge = $('#accountStatusBadge');
     const accountStatusText = $('#accountStatusText');
     const accountStatusVerified = $('#accountStatusVerified');
@@ -198,10 +197,17 @@
     };
 
     const articleUrl = (article) => {
-        const path = `/article/${encodeURIComponent(articleSlug(article))}`;
-        return article && article.id
-            ? `${path}?id=${encodeURIComponent(String(article.id))}`
-            : path;
+        return `/article/${encodeURIComponent(articleSlug(article))}`;
+    };
+
+    const safeImageUrl = (value) => {
+        if (!value) return null;
+        try {
+            const url = new URL(value, window.location.href);
+            return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+        } catch (error) {
+            return null;
+        }
     };
 
     const subscriptionPlanLinks = () => {
@@ -530,52 +536,40 @@
         $('#facebookShare').href = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
     };
 
-    const renderTrending = (articles) => {
-        trendingList.replaceChildren();
-        if (!articles.length) {
-            trendingList.append(makeElement('li', 'No trending stories yet.', 'data-status'));
-            return;
-        }
-        articles.forEach((article) => {
-            const item = document.createElement('li');
-            const link = makeElement('a', article.title || 'Untitled story');
-            link.href = articleUrl(article);
-            item.append(link);
-            trendingList.append(item);
-        });
-    };
-
-    const loadTrending = async () => {
-        const { data, error } = await client
-            .from('articles')
-            .select('id,title,views,created_at')
-            .order('views', { ascending: false, nullsFirst: false })
-            .order('created_at', { ascending: false })
-            .limit(5);
-        if (error) throw error;
-        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
-        renderTrending(data);
-    };
-
     const loadRelated = async (article) => {
         const { data, error } = await client.rpc('get_public_article_previews');
         if (error) throw error;
         if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         const relatedStories = $('#relatedStories');
         relatedStories.replaceChildren();
-        const relatedItems = data.filter((item) =>
-            String(item.id) !== String(article.id)
-            && String(item.category || '') === String(article.category || '')
-        ).slice(0, 4);
+        const latestItems = [...data]
+            .filter((item) => String(item.id) !== String(article.id))
+            .sort((left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime());
+        const category = String(article.category || '').toLowerCase();
+        const relatedItems = [
+            ...latestItems.filter((item) => String(item.category || '').toLowerCase() === category),
+            ...latestItems.filter((item) => String(item.category || '').toLowerCase() !== category)
+        ].slice(0, 6);
         if (!relatedItems.length) return;
         relatedItems.forEach((item) => {
             const card = document.createElement('a');
             card.className = 'related-card';
             card.href = articleUrl(item);
-            const title = makeElement('h3', item.title || 'Untitled story');
-            card.append(title);
-            const excerpt = String(item.preview || '').trim();
-            if (excerpt) card.append(makeElement('p', excerpt));
+            const imageWrap = makeElement('div', undefined, 'related-image');
+            const imageUrl = safeImageUrl(item.image_url);
+            if (imageUrl) {
+                const image = document.createElement('img');
+                image.src = imageUrl;
+                image.alt = `Illustrative image for ${item.title || 'news story'}`;
+                image.loading = 'lazy';
+                imageWrap.append(image);
+            } else {
+                imageWrap.append(makeElement('span', 'Image unavailable'));
+            }
+            const copy = makeElement('div', undefined, 'related-copy');
+            copy.append(makeElement('span', item.category || 'News', 'related-category'));
+            copy.append(makeElement('h3', item.title || 'Untitled story'));
+            card.append(imageWrap, copy);
             relatedStories.append(card);
         });
         relatedSection.hidden = false;
@@ -666,7 +660,6 @@
             readerGate.replaceChildren(makeSubscriptionChoiceCard(true));
             readerGate.hidden = false;
             content.append(readerGate);
-            relatedSection.hidden = true;
             fullArticleDisplayed = false;
         } else {
             if (currentArticle.content_type === 'video' && currentArticle.video_url) {
@@ -693,7 +686,7 @@
         }, 3000);
     };
 
-    const showArticlePreview = () => {
+    const showArticlePreview = async () => {
         renderArticle(currentArticle, articlePreview, true);
         setStatus('', false);
         if (currentArticle.is_premium && !premiumPlanPrompted) {
@@ -701,6 +694,16 @@
             openPremiumPlanModal();
         }
         startArticleAccessPolling();
+        try {
+            await loadRelated(currentArticle);
+        } catch (error) {
+            relatedSection.hidden = false;
+            $('#relatedStories').replaceChildren(makeElement(
+                'p',
+                normalizeUserMessage(`Related stories could not be loaded: ${errorMessage(error)}`),
+                'data-status'
+            ));
+        }
     };
 
     const loadFullArticle = async () => {
@@ -751,11 +754,11 @@
             if (canRead === true) {
                 if (!fullArticleDisplayed) await loadFullArticle();
             } else if (fullArticleDisplayed) {
-                showArticlePreview();
+                await showArticlePreview();
             }
         } catch (error) {
             if (error && error.code === '42501' && currentArticle && !fullArticleDisplayed) {
-                showArticlePreview();
+                await showArticlePreview();
             } else {
                 setStatus(`Could not verify article access: ${errorMessage(error)}`, true);
                 console.error('Refreshing article access failed:', error);
@@ -793,6 +796,13 @@
             );
             if (error) throw error;
             previews = data;
+        }
+        if ((!Array.isArray(previews) || !previews.length) && slug) {
+            const { data, error } = await client.rpc('get_public_article_previews');
+            if (error) throw error;
+            if (!Array.isArray(data)) throw new Error(networkErrorMessage);
+            const visibleArticle = data.find((item) => articleSlug(item) === slug) || null;
+            if (visibleArticle) previews = [visibleArticle];
         }
         if ((!Array.isArray(previews) || !previews.length) && slug) {
             let offset = 0;
@@ -840,14 +850,14 @@
                 await loadFullArticle();
             } catch (error) {
                 if (error && error.code === '42501') {
-                    showArticlePreview();
+                    await showArticlePreview();
                     return;
                 }
                 throw error;
             }
             return;
         }
-        showArticlePreview();
+        await showArticlePreview();
     };
 
     $('#year').textContent = String(new Date().getFullYear());
@@ -884,10 +894,6 @@
         loadArticle().catch((error) => {
             setStatus(errorMessage(error), true);
             console.error('Loading article failed:', error);
-        });
-        loadTrending().catch((error) => {
-            trendingList.replaceChildren(makeElement('li', normalizeUserMessage(`Trending stories could not be loaded: ${errorMessage(error)}`), 'data-status'));
-            console.error('Loading trending stories failed:', error);
         });
     }
 })().catch(() => {

@@ -1066,6 +1066,279 @@
             .breaking-news-track { animation-duration: 90s; }
         }
 
+        .portal-main {
+            width: min(100% - 2rem, 1180px);
+            margin: 1.5rem auto 3rem;
+            flex: 1 0 auto;
+        }
+        .category-rail {
+            border-bottom: 1px solid var(--border-soft);
+            background: #fff;
+        }
+        .category-pills {
+            width: min(100% - 2rem, 1180px);
+            margin: 0 auto;
+            padding: 0.75rem 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.55rem;
+        }
+        .category-pill {
+            display: inline-flex;
+            align-items: center;
+            min-height: 38px;
+            padding: 0.45rem 0.9rem;
+            border: 1px solid var(--border-soft);
+            border-radius: 999px;
+            background: #fff;
+            color: #334155;
+            font-size: 0.88rem;
+            font-weight: 700;
+            text-decoration: none;
+            transition: color 0.2s, border-color 0.2s, background 0.2s;
+        }
+        .category-pill:hover,
+        .category-pill.active {
+            border-color: var(--primary-blue);
+            background: #eff6ff;
+            color: var(--primary-blue);
+        }
+        .portal-main > .data-status { margin: 0 0 1rem; }
+        .portal-section { margin: 0 0 2rem; }
+        .portal-section-heading {
+            display: flex;
+            align-items: end;
+            justify-content: space-between;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        .portal-eyebrow {
+            margin-bottom: 0.15rem;
+            color: var(--accent-sky);
+            font-size: 0.75rem;
+            font-weight: 800;
+            letter-spacing: 0.13em;
+            text-transform: uppercase;
+        }
+        .portal-section-heading h2 {
+            color: var(--primary-blue);
+            font: 700 clamp(1.45rem, 2.4vw, 2rem)/1.25 var(--font-heading);
+        }
+        .portal-section-note { color: #64748b; font-size: 0.87rem; }
+        .news-showcase {
+            overflow: hidden;
+            border: 1px solid #dbe4f0;
+            border-radius: 18px;
+            background: #fff;
+            box-shadow: 0 16px 40px rgba(15, 23, 42, 0.08);
+        }
+        .showcase-viewport { min-height: 330px; overflow: hidden; }
+        .spotlight-slide { min-height: 330px; }
+        .spotlight-slide.is-exiting { animation: spotlight-slide-out 0.24s ease both; }
+        .spotlight-slide.is-entering { animation: spotlight-slide-in 0.46s cubic-bezier(0.2, 0.75, 0.25, 1) both; }
+        @keyframes spotlight-slide-out {
+            to { opacity: 0; transform: translateX(-24px); }
+        }
+        @keyframes spotlight-slide-in {
+            from { opacity: 0; transform: translateX(24px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        .spotlight-story {
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+            min-height: 330px;
+            color: inherit;
+            text-decoration: none;
+        }
+        .spotlight-image {
+            position: relative;
+            min-height: 330px;
+            overflow: hidden;
+            background: linear-gradient(135deg, #dbeafe, #bae6fd);
+        }
+        .spotlight-image img { width: 100%; height: 100%; min-height: 330px; object-fit: cover; }
+        .spotlight-image .image-placeholder {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            color: #475569;
+            font-weight: 700;
+        }
+        .spotlight-copy {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            padding: clamp(1.5rem, 4vw, 3rem);
+        }
+        .spotlight-category {
+            display: inline-flex;
+            margin-bottom: 1rem;
+            padding: 0.35rem 0.7rem;
+            border-radius: 999px;
+            background: #e0f2fe;
+            color: #075985;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+        .spotlight-copy h3 {
+            margin: 0 0 0.85rem;
+            color: #102b57;
+            font: 700 clamp(1.4rem, 2.4vw, 2.1rem)/1.3 var(--font-heading);
+        }
+        .spotlight-meta { margin-bottom: 1.35rem; color: #64748b; font-size: 0.88rem; }
+        .spotlight-read {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            min-height: 44px;
+            padding: 0.65rem 1rem;
+            border-radius: 8px;
+            background: var(--primary-blue);
+            color: #fff;
+            font-size: 0.9rem;
+            font-weight: 800;
+        }
+        .spotlight-story:hover .spotlight-read { background: #082f70; }
+        .spotlight-controlbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.8rem 1rem;
+            border-top: 1px solid var(--border-soft);
+        }
+        .showcase-dots, .showcase-arrows { display: flex; align-items: center; gap: 0.5rem; }
+        .showcase-dot {
+            width: 10px;
+            height: 10px;
+            padding: 0;
+            border: 0;
+            border-radius: 999px;
+            background: #cbd5e1;
+            cursor: pointer;
+            transition: width 0.2s, background 0.2s;
+        }
+        .showcase-dot[aria-selected="true"] { width: 26px; background: var(--accent-sky); }
+        .showcase-arrows button {
+            display: grid;
+            place-items: center;
+            width: 38px;
+            height: 38px;
+            border: 1px solid var(--border-soft);
+            border-radius: 50%;
+            background: #fff;
+            color: var(--primary-blue);
+            font-size: 1.1rem;
+            cursor: pointer;
+        }
+        .showcase-arrows button:hover:not(:disabled) { border-color: var(--primary-blue); background: #eff6ff; }
+        .showcase-arrows button:disabled { opacity: 0.45; cursor: default; }
+        .highlights-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 1rem;
+        }
+        .highlight-card {
+            display: block;
+            overflow: hidden;
+            border: 1px solid var(--border-soft);
+            border-radius: 12px;
+            background: #fff;
+            color: inherit;
+            text-decoration: none;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .highlight-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1); }
+        .highlight-image { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #dbeafe; color: #475569; font-size: 0.78rem; }
+        .highlight-image img { width: 100%; height: 100%; object-fit: cover; }
+        .highlight-copy { padding: 0.9rem; }
+        .highlight-category { display: block; margin-bottom: 0.4rem; color: var(--accent-sky); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+        .highlight-copy h3 { color: #102b57; font: 700 1rem/1.4 var(--font-heading); }
+        .portal-actions {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 1rem;
+            margin: 1rem 0 2rem;
+        }
+        .portal-action {
+            min-height: 140px;
+            padding: 1.2rem;
+            border: 1px solid var(--border-soft);
+            border-radius: 14px;
+            background: #fff;
+        }
+        .portal-action h3 { margin-bottom: 0.4rem; color: var(--primary-blue); font: 700 1.05rem/1.35 var(--font-heading); }
+        .portal-action p { margin-bottom: 0.8rem; color: #64748b; font-size: 0.88rem; }
+        .portal-action-link { color: var(--accent-sky); font-weight: 800; text-decoration: none; }
+        .portal-action-link:hover { text-decoration: underline; }
+        .portal-social-links { display: flex; flex-wrap: wrap; gap: 0.4rem 0.8rem; }
+        .portal-social-links a { color: var(--primary-blue); font-size: 0.86rem; font-weight: 700; text-decoration: none; }
+        .portal-social-links a:hover { text-decoration: underline; }
+        .browse-all-wrap { display: flex; justify-content: center; margin: 0 0 2rem; }
+        .browse-all-button {
+            min-height: 44px;
+            padding: 0.65rem 1.1rem;
+            border: 1px solid var(--primary-blue);
+            border-radius: 8px;
+            background: #fff;
+            color: var(--primary-blue);
+            font: 700 0.92rem var(--font-body);
+            cursor: pointer;
+        }
+        .browse-all-button:hover { background: #eff6ff; }
+        .news-archive { padding: 1.25rem; border: 1px solid var(--border-soft); border-radius: 14px; background: #fff; }
+        .news-archive h2 { margin-bottom: 1rem; color: var(--primary-blue); font: 700 1.4rem/1.3 var(--font-heading); }
+        .archive-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+        .archive-card {
+            display: grid;
+            grid-template-columns: 120px minmax(0, 1fr);
+            align-items: center;
+            gap: 0.8rem;
+            padding: 0.6rem;
+            border: 1px solid var(--border-soft);
+            border-radius: 10px;
+            color: inherit;
+            text-decoration: none;
+        }
+        .archive-card:hover { border-color: #93c5fd; background: #f8fbff; }
+        .archive-image { display: grid; place-items: center; width: 120px; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 6px; background: #dbeafe; color: #475569; font-size: 0.7rem; }
+        .archive-image img { width: 100%; height: 100%; object-fit: cover; }
+        .archive-card h3 { color: var(--primary-blue); font: 700 0.9rem/1.4 var(--font-heading); }
+        .archive-card span { display: block; margin-bottom: 0.2rem; color: #64748b; font-size: 0.7rem; font-weight: 800; text-transform: uppercase; }
+        @media (max-width: 800px) {
+            .spotlight-story { grid-template-columns: 1fr; }
+            .spotlight-image, .spotlight-image img { min-height: 260px; max-height: 340px; }
+            .spotlight-copy { padding: 1.4rem; }
+            .highlights-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .portal-actions { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 560px) {
+            .portal-main { width: min(100% - 1.25rem, 1180px); margin-top: 1rem; }
+            .category-pills { width: min(100% - 1.25rem, 1180px); overflow-x: auto; flex-wrap: nowrap; padding-block: 0.65rem; }
+            .category-pill { flex: 0 0 auto; }
+            .portal-section-heading { align-items: flex-start; flex-direction: column; gap: 0.25rem; }
+            .showcase-viewport, .spotlight-slide, .spotlight-story { min-height: 0; }
+            .spotlight-image, .spotlight-image img { min-height: 210px; max-height: 250px; }
+            .spotlight-copy h3 { font-size: 1.35rem; }
+            .highlights-grid { gap: 0.65rem; }
+            .highlight-copy { padding: 0.7rem; }
+            .highlight-copy h3 { font-size: 0.88rem; }
+            .portal-actions { grid-template-columns: 1fr; gap: 0.65rem; }
+            .portal-action { min-height: 0; }
+            .archive-grid { grid-template-columns: 1fr; }
+            .archive-card { grid-template-columns: 96px minmax(0, 1fr); }
+            .archive-image { width: 96px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .spotlight-slide.is-exiting,
+            .spotlight-slide.is-entering { animation: none; }
+            .highlight-card { transition: none; }
+        }
+
     </style>
 </head>
 <body>
@@ -1394,14 +1667,6 @@
                         </div>
                     </div>
                 </div>
-                <ul class="nav-menu">
-                    <li><a href="#top" class="nav-link active" data-category="home">Home</a></li>
-                    <li><a href="#latestArticles" class="nav-link" data-category="news">News</a></li>
-                    <li><a href="#" class="nav-link" data-category="politics">Politics</a></li>
-                    <li><a href="#" class="nav-link" data-category="business">Business</a></li>
-                    <li><a href="#" class="nav-link" data-category="sports">Sports</a></li>
-                    <li><a href="#" class="nav-link" data-category="opinion">Opinion</a></li>
-                </ul>
                 <div class="header-actions">
                     <span class="account-status-badge" id="accountStatusBadge" role="status" aria-live="polite" hidden>
                         <span id="accountStatusText"></span>
@@ -1432,41 +1697,83 @@
         </div>
     </div>
 
-    <!-- Main news layout -->
-    <p class="data-status" id="homepageStatus" role="status" aria-live="polite">Loading the latest articles…</p>
-    <div class="content-area">
-        <main class="main-content" id="latestArticles">
-            <h2 class="category-title" id="currentCategory">Latest Articles</h2>
-            <div class="article-grid" id="articleContainer">
-                <p class="data-status">Loading the latest articles…</p>
-            </div>
-        </main>
+    <nav class="category-rail" aria-label="Browse news categories">
+        <div class="category-pills" id="categoryPills">
+            <a class="category-pill nav-link active" href="#latestArticles" data-category="news">News</a>
+            <a class="category-pill nav-link" href="#latestArticles" data-category="politics">Politics</a>
+            <a class="category-pill nav-link" href="#latestArticles" data-category="business">Business</a>
+            <a class="category-pill nav-link" href="#latestArticles" data-category="sports">Sports</a>
+            <a class="category-pill nav-link" href="#latestArticles" data-category="opinion">Opinion</a>
+            <a class="category-pill nav-link" href="#latestArticles" data-category="videos">Videos</a>
+        </div>
+    </nav>
 
-        <aside class="sidebar">
-            <section class="ad-unit trending-unit" aria-label="Trending articles">
-                <h3>Trending Now</h3>
-                <ol class="trending-list" id="trendingList" aria-live="polite">
-                    <li class="data-status">Loading trending stories…</li>
-                </ol>
-            </section>
-            <section class="ad-unit">
-                <h3>Top News</h3>
-                <ul class="topic-items" id="topicItems" aria-live="polite">
-                    <li class="data-status">Loading reader topics…</li>
-                </ul>
-                <div class="topic-actions">
-                    <a href="#" id="postTopicBtn" class="btn">Post a topic</a>
-                    <a href="#" id="submitStoryBtn" class="btn">Submit a story</a>
+    <main class="portal-main">
+        <p class="data-status" id="homepageStatus" role="status" aria-live="polite">Loading the latest articles…</p>
+
+        <section class="portal-section" id="latestArticles" aria-labelledby="currentCategory">
+            <div class="portal-section-heading">
+                <div>
+                    <p class="portal-eyebrow">The Sky Nation · Newsroom</p>
+                    <h2 id="currentCategory">Latest News</h2>
                 </div>
-            </section>
-            <section class="ad-unit" aria-label="Advertisements">
-                <h3>Advertisement</h3>
-                <div class="ads-list" id="adsList" aria-live="polite">
-                    <p class="data-status">Loading advertisements…</p>
+                <p class="portal-section-note">Five newest stories · rotates every 5 seconds</p>
+            </div>
+            <div class="news-showcase" id="latestShowcase" aria-label="Latest news showcase">
+                <div class="showcase-viewport" id="showcaseViewport">
+                    <div class="spotlight-slide" id="showcaseSlide" aria-live="polite"></div>
                 </div>
-            </section>
-        </aside>
-    </div>
+                <div class="spotlight-controlbar">
+                    <div class="showcase-dots" id="showcaseDots" role="tablist" aria-label="Choose a latest story"></div>
+                    <div class="showcase-arrows">
+                        <button id="spotlightPrevious" type="button" aria-label="Previous story">←</button>
+                        <button id="spotlightNext" type="button" aria-label="Next story">→</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="portal-section" id="topHighlights" aria-labelledby="topHighlightsTitle" hidden>
+            <div class="portal-section-heading">
+                <div>
+                    <p class="portal-eyebrow">More to explore</p>
+                    <h2 id="topHighlightsTitle">Top Highlights</h2>
+                </div>
+            </div>
+            <div class="highlights-grid" id="highlightsContainer"></div>
+        </section>
+
+        <section class="portal-actions" aria-label="Reader services">
+            <article class="portal-action">
+                <h3>Subscribe via M-Pesa</h3>
+                <p>Support independent journalism and unlock subscriber stories.</p>
+                <a class="portal-action-link" href="#" id="portalSubscribeBtn">View subscription plans →</a>
+            </article>
+            <article class="portal-action">
+                <h3>Submit a Story</h3>
+                <p>Share a verified community story with our newsroom.</p>
+                <a class="portal-action-link" href="#" id="submitStoryBtn">Send a story →</a>
+            </article>
+            <article class="portal-action">
+                <h3>Follow The Sky Nation</h3>
+                <p>Get updates and join the conversation on our channels.</p>
+                <div class="portal-social-links">
+                    <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                    <a href="https://www.tiktok.com/@skynationtv01?is_from_webapp=1&amp;sender_device=pc" target="_blank" rel="noopener noreferrer">TikTok</a>
+                    <a href="https://youtube.com/@skynationtv-m2k?si=CYqQt5AT8f_zLEW9c" target="_blank" rel="noopener noreferrer">YouTube</a>
+                </div>
+                <a class="portal-action-link" href="#" id="postTopicBtn">Post a community topic →</a>
+            </article>
+        </section>
+
+        <div class="browse-all-wrap">
+            <button class="browse-all-button" id="browseAllNews" type="button" aria-expanded="false" aria-controls="newsArchive">Browse All News →</button>
+        </div>
+        <section class="news-archive" id="newsArchive" aria-labelledby="newsArchiveTitle" hidden>
+            <h2 id="newsArchiveTitle">All News</h2>
+            <div class="archive-grid" id="archiveContainer"></div>
+        </section>
+    </main>
 
     <!-- Footer with Clickable Links pointing to your exact URLs -->
     <footer>
