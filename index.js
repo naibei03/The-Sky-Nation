@@ -313,6 +313,19 @@
         return `/article/${encodeURIComponent(articleSlug(article))}`;
     };
 
+    const resolveArticleReturnUrl = (value) => {
+        if (!value) return null;
+        try {
+            const target = new URL(value, window.location.origin);
+            if (target.origin !== window.location.origin || !/^\/article(?:\/|\.html$)/.test(target.pathname)) {
+                return null;
+            }
+            return `${target.pathname}${target.search}${target.hash}`;
+        } catch (error) {
+            return null;
+        }
+    };
+
     const safeImageUrl = (value) => {
         if (!value) return null;
         try {
@@ -762,6 +775,8 @@
     };
 
     const initializePage = () => {
+        const pageQuery = new URLSearchParams(window.location.search);
+        const articleReturnUrl = resolveArticleReturnUrl(pageQuery.get('returnTo'));
         $('#year').textContent = String(new Date().getFullYear());
         Object.values(modals).forEach((modal) => {
             if (modal) modal.setAttribute('aria-hidden', 'true');
@@ -867,6 +882,7 @@
                 emailRedirectUrl.search = '';
                 emailRedirectUrl.hash = '';
                 emailRedirectUrl.searchParams.set('login', '1');
+                if (articleReturnUrl) emailRedirectUrl.searchParams.set('returnTo', articleReturnUrl);
                 const result = authMode === 'signup'
                     ? await client.auth.signUp({
                         email,
@@ -884,11 +900,13 @@
                         const { error: signOutError } = await client.auth.signOut();
                         if (signOutError) throw signOutError;
                     }
-                    if (authMode === 'signup') pendingSubscribe = true;
+                    if (authMode === 'signup') pendingSubscribe = !articleReturnUrl;
                     showInlineMessage(
                         loginMessage,
                         authMode === 'signup'
-                            ? 'Check your email and confirm your address. Then log in to choose a plan and read the full news.'
+                            ? articleReturnUrl
+                                ? 'Check your email and confirm your address. Then sign in to return to this story.'
+                                : 'Check your email and confirm your address. Then log in to choose a plan and read the full news.'
                             : 'Confirm your email address before signing in to read the full news.',
                         false
                     );
@@ -899,6 +917,11 @@
                 setSubscriptionIdentity(activeUser);
                 showInlineMessage(loginMessage, '', false);
                 $('#loginForm').reset();
+                if (articleReturnUrl) {
+                    closeAllModals();
+                    window.location.replace(articleReturnUrl);
+                    return;
+                }
                 if (!await ensurePaidAccountAccess(activeUser)) return;
                 closeAllModals();
                 if (pendingTopic && activeUser) {
@@ -1416,7 +1439,7 @@
             getCurrentUser().then((user) => {
                 activeUser = user;
                 setLoginButton(activeUser);
-                ensurePaidAccountAccess(activeUser);
+                if (!articleReturnUrl) ensurePaidAccountAccess(activeUser);
             }).catch((error) => {
                 showInlineMessage(loginMessage, `Could not restore your session: ${errorMessage(error)}`, true);
             });
@@ -1425,26 +1448,29 @@
                 activeUser = user;
                 setLoginButton(user);
                 setSubscriptionIdentity(user);
-                window.setTimeout(() => ensurePaidAccountAccess(user), 0);
+                if (!articleReturnUrl) window.setTimeout(() => ensurePaidAccountAccess(user), 0);
             });
         }
 
-        const pageQuery = new URLSearchParams(window.location.search);
         const requestedPlan = pageQuery.get('plan');
         if (requestedPlan && subscriptionPlans[requestedPlan]) {
             $('#subscribePlan').value = requestedPlan;
         }
         if (pageQuery.get('signup') === '1') {
-            pendingSubscribe = true;
+            pendingSubscribe = !articleReturnUrl;
             setAuthMode('signup');
             openModal(modals.login);
         } else if (pageQuery.get('login') === '1') {
-            pendingSubscribe = true;
+            pendingSubscribe = !articleReturnUrl;
             getCurrentUser().then(async (user) => {
                 if (user) {
                     activeUser = user;
                     setLoginButton(user);
                     setSubscriptionIdentity(user);
+                    if (articleReturnUrl) {
+                        window.location.replace(articleReturnUrl);
+                        return;
+                    }
                     pendingSubscribe = false;
                     if (!await ensurePaidAccountAccess(user)) return;
                     openModal(modals.subscribe);

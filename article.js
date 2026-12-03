@@ -212,6 +212,21 @@
         return url.href;
     };
 
+    const articleSignInUrl = () => {
+        const url = new URL('/index.html', window.location.origin);
+        url.searchParams.set('login', '1');
+        url.searchParams.set('returnTo', `${window.location.pathname}${window.location.search}${window.location.hash}`);
+        return url.href;
+    };
+
+    const configureArticleSignInLinks = () => {
+        const signInUrl = articleSignInUrl();
+        const commentLink = $('#commentSignIn a');
+        const readerGateLink = $('#readerGateAction');
+        if (commentLink) commentLink.href = signInUrl;
+        if (readerGateLink) readerGateLink.href = signInUrl;
+    };
+
     const safeImageUrl = (value) => {
         if (!value) return null;
         try {
@@ -310,7 +325,7 @@
         const statusElement = $('#engagementStatus');
         statusElement.replaceChildren(document.createTextNode('Please sign in to like this article. '));
         const link = makeElement('a', 'Sign in');
-        link.href = 'index.html?signup=1';
+        link.href = articleSignInUrl();
         statusElement.append(link);
         delete statusElement.dataset.state;
     };
@@ -439,7 +454,7 @@
     const postComment = async (event) => {
         event.preventDefault();
         if (!currentUser) {
-            window.location.href = 'index.html?signup=1';
+            window.location.href = articleSignInUrl();
             return;
         }
         const body = $('#commentBody').value.trim();
@@ -861,6 +876,7 @@
         }
         currentArticle = previews[0];
         window.history.replaceState(null, '', articleUrl(currentArticle));
+        configureArticleSignInLinks();
         articlePreview = String(currentArticle.preview || '');
         $('#commentsSection').hidden = false;
         configureShareLinks();
