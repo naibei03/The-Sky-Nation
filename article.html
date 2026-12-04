@@ -3,7 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <base href="/">
     <title>Article | The Sky Nation</title>
+    <link rel="canonical" href="https://skynation.co.ke/article">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -153,6 +155,10 @@
         .meta, .view-count { color: var(--muted); font-size: 0.9rem; }
         .story-content { max-width: 75ch; margin-top: 1.5rem; }
         .story-content p { margin: 0 0 1.1rem; line-height: 1.8; }
+        .story-content h2, .story-content h3 { margin: 1.5rem 0 0.75rem; }
+        .story-content ul, .story-content ol { margin: 0 0 1.1rem; padding-left: 1.5rem; }
+        .story-content blockquote { margin: 1.25rem 0; padding-left: 1rem; border-left: 4px solid #7dd3fc; color: var(--muted); }
+        .story-content a { color: var(--navy); text-decoration: underline; }
         .story-inline-image { margin: 1.5rem 0; }
         .story-inline-image img { display: block; width: 100%; height: auto; border-radius: 8px; }
         .engagement-bar {
@@ -403,15 +409,15 @@
 <body>
     <header class="site-header">
         <div class="header-inner">
-            <a class="brand" href="index.html">THE SKY <span>NATION</span></a>
+            <a class="brand" href="/">THE SKY <span>NATION</span></a>
             <div class="header-actions">
                 <a class="plan-action" id="adminPortalLink" href="/admin.html" hidden>Admin Portal</a>
                 <span class="account-status-badge" id="accountStatusBadge" role="status" aria-live="polite" hidden>
                     <span id="accountStatusText"></span>
                     <span class="account-status-verified" id="accountStatusVerified" aria-label="Verified active subscription" hidden>✓</span>
                 </span>
-                <a class="plan-action" id="articlePlanAction" href="/index.html?subscribe=1">Subscribe</a>
-                <a class="back-link" href="index.html">← Latest news</a>
+                <a class="plan-action" id="articlePlanAction" href="/?subscribe=1">Subscribe</a>
+                <a class="back-link" href="/">← Latest news</a>
             </div>
         </div>
     </header>
@@ -429,7 +435,7 @@
                         <section class="reader-gate" id="readerGate" hidden aria-labelledby="readerGateTitle">
                             <h2 id="readerGateTitle">Subscribe to Continue Reading</h2>
                             <p>Get full access to this article and all subscriber stories.</p>
-                            <a id="readerGateAction" href="/index.html?login=1">Sign In / Sign Up</a>
+                            <a id="readerGateAction" href="/?login=1">Sign In / Sign Up</a>
                         </section>
                     </div>
                     <div class="engagement-bar" role="group" aria-label="Article engagement">
@@ -459,12 +465,12 @@
                 <h2 id="relatedHeading">More News From The Sky Nation</h2>
                 <p class="related-intro">Keep up with the latest reporting and stories from our newsroom.</p>
                 <nav class="related-category-pills" aria-label="Browse news categories">
-                    <a class="related-category-pill" href="/index.html?category=news#latestArticles">News</a>
-                    <a class="related-category-pill" href="/index.html?category=politics#latestArticles">Politics</a>
-                    <a class="related-category-pill" href="/index.html?category=business#latestArticles">Business</a>
-                    <a class="related-category-pill" href="/index.html?category=sports#latestArticles">Sports</a>
-                    <a class="related-category-pill" href="/index.html?category=opinion#latestArticles">Opinion</a>
-                    <a class="related-category-pill" href="/index.html?category=videos#latestArticles">Videos</a>
+                    <a class="related-category-pill" href="/?category=news#latestArticles">News</a>
+                    <a class="related-category-pill" href="/?category=politics#latestArticles">Politics</a>
+                    <a class="related-category-pill" href="/?category=business#latestArticles">Business</a>
+                    <a class="related-category-pill" href="/?category=sports#latestArticles">Sports</a>
+                    <a class="related-category-pill" href="/?category=opinion#latestArticles">Opinion</a>
+                    <a class="related-category-pill" href="/?category=videos#latestArticles">Videos</a>
                 </nav>
                 <div class="related-grid" id="relatedStories"></div>
             </section>
@@ -476,7 +482,7 @@
                     <button class="comment-submit" id="commentSubmit" type="submit">Post comment</button>
                 </form>
                 <p class="comment-sign-in" id="commentSignIn" hidden>
-                    <a href="/index.html?login=1">Sign in</a> to join the conversation.
+                    <a href="/?login=1">Sign in</a> to join the conversation.
                 </p>
                 <div class="comment-list" id="commentList" aria-live="polite">
                     <p class="data-status">Loading comments…</p>

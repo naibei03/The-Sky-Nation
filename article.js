@@ -36,6 +36,131 @@
             : text;
     };
 
+    const appendSafeInlineNode = (sourceNode, target) => {
+        if (sourceNode.nodeType === Node.TEXT_NODE) {
+            target.append(document.createTextNode(sourceNode.textContent || ''));
+            return;
+        }
+        if (sourceNode.nodeType !== Node.ELEMENT_NODE) return;
+        const tag = sourceNode.tagName;
+        if (['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'SVG', 'MATH'].includes(tag)) return;
+        const allowed = new Set(['STRONG', 'B', 'EM', 'I', 'U', 'S', 'SUB', 'SUP', 'A', 'BR']);
+        if (!allowed.has(tag)) {
+            Array.from(sourceNode.childNodes).forEach((child) => appendSafeInlineNode(child, target));
+            return;
+        }
+        const element = document.createElement(tag.toLowerCase());
+        if (tag === 'A') {
+            const href = safeImageUrl(sourceNode.getAttribute('href'));
+            if (!href) {
+                Array.from(sourceNode.childNodes).forEach((child) => appendSafeInlineNode(child, target));
+                return;
+            }
+            element.href = href;
+            element.rel = 'noopener noreferrer';
+        }
+        Array.from(sourceNode.childNodes).forEach((child) => appendSafeInlineNode(child, element));
+        target.append(element);
+    };
+
+    const appendSafeArticleImage = (sourceNode, target) => {
+        const imageNode = sourceNode.tagName === 'IMG' ? sourceNode : sourceNode.querySelector('img');
+        if (!imageNode) return false;
+        const src = safeImageUrl(imageNode.getAttribute('src'));
+        if (!src) return false;
+        const figure = makeElement('figure', undefined, 'story-inline-image');
+        const image = document.createElement('img');
+        image.src = src;
+        image.alt = (imageNode.getAttribute('alt') || 'Article image').slice(0, 300);
+        image.loading = 'lazy';
+        figure.append(image);
+        const caption = sourceNode.tagName === 'FIGURE' && sourceNode.querySelector('figcaption');
+        if (caption && caption.textContent.trim()) figure.append(makeElement('figcaption', caption.textContent.trim()));
+        target.append(figure);
+        return true;
+    };
+
+    const appendSafeArticleNodes = (sourceNodes, target) => {
+        let paragraph = document.createElement('p');
+        const flushParagraph = () => {
+            if (paragraph.hasChildNodes()) target.append(paragraph);
+            paragraph = document.createElement('p');
+        };
+        Array.from(sourceNodes).forEach((sourceNode) => {
+            if (sourceNode.nodeType === Node.TEXT_NODE) {
+                if (sourceNode.textContent.trim()) paragraph.append(document.createTextNode(sourceNode.textContent));
+                return;
+            }
+            if (sourceNode.nodeType !== Node.ELEMENT_NODE) return;
+            const tag = sourceNode.tagName;
+            if (tag === 'IMG' || tag === 'FIGURE') {
+                flushParagraph();
+                appendSafeArticleImage(sourceNode, target);
+                return;
+            }
+            if (tag === 'P' || tag === 'DIV') {
+                flushParagraph();
+                appendSafeArticleNodes(sourceNode.childNodes, target);
+                return;
+            }
+            if (tag === 'H2' || tag === 'H3') {
+                flushParagraph();
+                const heading = document.createElement(tag.toLowerCase());
+                Array.from(sourceNode.childNodes).forEach((child) => appendSafeInlineNode(child, heading));
+                if (heading.hasChildNodes()) target.append(heading);
+                return;
+            }
+            if (tag === 'UL' || tag === 'OL') {
+                flushParagraph();
+                const list = document.createElement(tag.toLowerCase());
+                Array.from(sourceNode.children).filter((child) => child.tagName === 'LI').forEach((item) => {
+                    const listItem = document.createElement('li');
+                    Array.from(item.childNodes).forEach((child) => appendSafeInlineNode(child, listItem));
+                    if (listItem.hasChildNodes()) list.append(listItem);
+                });
+                if (list.hasChildNodes()) target.append(list);
+                return;
+            }
+            if (tag === 'BLOCKQUOTE') {
+                flushParagraph();
+                const quote = document.createElement('blockquote');
+                appendSafeArticleNodes(sourceNode.childNodes, quote);
+                if (quote.hasChildNodes()) target.append(quote);
+                return;
+            }
+            appendSafeInlineNode(sourceNode, paragraph);
+        });
+        flushParagraph();
+    };
+
+    const appendArticleBody = (container, contentText) => {
+        const source = String(contentText || '');
+        if (/<(?:p|div|h[1-6]|figure|img|ul|ol|blockquote|br)\b/i.test(source)) {
+            const parsed = new DOMParser().parseFromString(source, 'text/html');
+            appendSafeArticleNodes(parsed.body.childNodes, container);
+            return;
+        }
+        const paragraphs = source
+            .split(/\r?\n\s*\n/)
+            .map((paragraph) => paragraph.trim())
+            .filter(Boolean);
+        paragraphs.forEach((paragraph) => {
+            const imageMatch = paragraph.match(/^!\[([^\]\r\n]*)\]\(([^)\s]+)\)$/);
+            const imageUrl = imageMatch ? safeImageUrl(imageMatch[2]) : null;
+            if (imageMatch && imageUrl) {
+                const figure = makeElement('figure', undefined, 'story-inline-image');
+                const image = document.createElement('img');
+                image.src = imageUrl;
+                image.alt = imageMatch[1] || 'Article image';
+                image.loading = 'lazy';
+                figure.append(image);
+                container.append(figure);
+                return;
+            }
+            container.append(makeElement('p', paragraph));
+        });
+    };
+
     const isNetworkFailure = (error) => {
         const messages = [];
         let current = error;
@@ -177,11 +302,14 @@
     const normalizeAuthor = (value) => String(value || '').replace(/^(?:by(?:\s*:\s*|\s+))+/i, '').trim() || 'News Team';
 
     const firstSentence = (value) => {
-        const firstParagraph = String(value || '')
-            .split(/\r?\n\s*\r?\n/)
-            .map((paragraph) => paragraph.trim())
-            .find((paragraph) => paragraph && !/^!\[[^\]\r\n]*\]\([^) \r\n]+\)$/.test(paragraph));
-        const normalizedParagraph = String(firstParagraph || '').replace(/\s+/g, ' ');
+        const content = String(value || '');
+        const firstParagraph = /<(?:p|div|h[1-6]|figure|img|ul|ol|blockquote|br)\b/i.test(content)
+            ? new DOMParser().parseFromString(content, 'text/html').body.querySelector('p')?.textContent
+            : content
+                .split(/\r?\n\s*\r?\n/)
+                .map((paragraph) => paragraph.trim())
+                .find((paragraph) => paragraph && !/^!\[[^\]\r\n]*\]\([^) \r\n]+\)$/.test(paragraph));
+        const normalizedParagraph = String(firstParagraph || '').replace(/\s+/g, ' ').trim();
         if (!normalizedParagraph) return '';
         if (typeof Intl.Segmenter === 'function') {
             const segments = Array.from(new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(normalizedParagraph));
@@ -206,14 +334,11 @@
     };
 
     const articleShareUrl = (article) => {
-        const url = new URL('/article.html', window.location.origin);
-        if (article && article.id) url.searchParams.set('id', String(article.id));
-        else url.searchParams.set('slug', articleSlug(article));
-        return url.href;
+        return new URL(articleUrl(article), window.location.origin).href;
     };
 
     const articleSignInUrl = () => {
-        const url = new URL('/index.html', window.location.origin);
+        const url = new URL('/', window.location.origin);
         url.searchParams.set('login', '1');
         url.searchParams.set('returnTo', `${window.location.pathname}${window.location.search}${window.location.hash}`);
         return url.href;
@@ -247,7 +372,7 @@
             ['monthly', 'Monthly · Ksh 299']
         ].forEach(([plan, label]) => {
             const link = makeElement('a', label);
-            link.href = `/index.html?subscribe=1&plan=${plan}`;
+            link.href = `/?subscribe=1&plan=${plan}`;
             links.append(link);
         });
         return links;
@@ -692,26 +817,8 @@
             if (currentArticle.content_type === 'video' && currentArticle.video_url) {
                 appendArticleVideo(content, currentArticle.video_url);
             }
-            const paragraphs = String(contentText || '')
-                .split(/\r?\n\s*\n/)
-                .map((paragraph) => paragraph.trim())
-                .filter(Boolean);
-            paragraphs.forEach((paragraph) => {
-                const imageMatch = paragraph.match(/^!\[([^\]\r\n]*)\]\(([^)\s]+)\)$/);
-                const imageUrl = imageMatch ? safeImageUrl(imageMatch[2]) : null;
-                if (imageMatch && imageUrl) {
-                    const figure = makeElement('figure', undefined, 'story-inline-image');
-                    const image = document.createElement('img');
-                    image.src = imageUrl;
-                    image.alt = imageMatch[1] || 'Article image';
-                    image.loading = 'lazy';
-                    figure.append(image);
-                    content.append(figure);
-                    return;
-                }
-                content.append(makeElement('p', paragraph));
-            });
-            if (!paragraphs.length) content.append(makeElement('p', 'No article text has been published.'));
+            appendArticleBody(content, contentText);
+            if (!content.childElementCount) content.append(makeElement('p', 'No article text has been published.'));
             readerGate.hidden = true;
             fullArticleDisplayed = true;
             if (!currentArticle.is_premium) content.append(makeSubscriptionChoiceCard(false));
@@ -876,6 +983,8 @@
         }
         currentArticle = previews[0];
         window.history.replaceState(null, '', articleUrl(currentArticle));
+        const canonicalLink = document.querySelector('link[rel="canonical"]');
+        if (canonicalLink) canonicalLink.href = new URL(articleUrl(currentArticle), window.location.origin).href;
         configureArticleSignInLinks();
         articlePreview = String(currentArticle.preview || '');
         $('#commentsSection').hidden = false;

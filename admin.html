@@ -48,7 +48,19 @@
             font: inherit;
         }
         textarea { min-height: 180px; resize: vertical; }
-        input:focus, textarea:focus, select:focus { outline: 3px solid rgba(2, 132, 199, 0.2); border-color: var(--sky); }
+        input:focus, textarea:focus, select:focus, [contenteditable="true"]:focus { outline: 3px solid rgba(2, 132, 199, 0.2); border-color: var(--sky); }
+        .password-input { position: relative; }
+        .password-input input { padding-right: 5.5rem; }
+        .password-toggle { position: absolute; top: 50%; right: 0.45rem; transform: translateY(-50%); padding: 0.4rem 0.55rem; background: transparent; color: var(--navy); font-size: 0.8rem; }
+        .password-toggle:hover { background: #eff6ff; }
+        .editor-toolbar { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; }
+        .editor-toolbar button { min-width: 2.5rem; padding: 0.5rem 0.7rem; }
+        .rich-text-editor { min-height: 280px; max-height: 70vh; overflow-y: auto; padding: 1rem; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; line-height: 1.7; }
+        .rich-text-editor p { margin: 0 0 1rem; }
+        .rich-text-editor h2, .rich-text-editor h3 { margin: 1.25rem 0 0.65rem; }
+        .rich-text-editor figure { margin: 1rem 0; }
+        .rich-text-editor figure img { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+        .editor-image-uploading { display: inline-block; padding: 0.65rem 0.9rem; border: 1px dashed var(--sky); border-radius: 6px; background: #eff6ff; color: var(--navy); font-weight: 600; }
         .checkbox-field { display: flex; align-items: center; gap: 0.6rem; }
         .checkbox-field input { width: auto; }
         fieldset.share-settings { min-width: 0; margin: 1.25rem 0 0; padding: 1rem; border: 1px solid var(--border); border-radius: 8px; }
@@ -189,8 +201,8 @@
 <body>
     <header class="site-header">
         <div class="header-inner">
-            <a class="brand" href="index.html">THE SKY <span>NATION</span></a>
-            <a class="back-link" href="index.html">View homepage</a>
+            <a class="brand" href="/">THE SKY <span>NATION</span></a>
+            <a class="back-link" href="/">View homepage</a>
         </div>
     </header>
     <main>
@@ -206,7 +218,10 @@
                     </div>
                     <div class="field">
                         <label for="adminPassword">Password</label>
-                        <input id="adminPassword" type="password" autocomplete="current-password" required>
+                        <div class="password-input">
+                            <input id="adminPassword" type="password" autocomplete="current-password" required>
+                            <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false">Show</button>
+                        </div>
                     </div>
                 </div>
                 <div class="form-actions"><button type="submit" id="adminLoginButton">Sign in</button></div>
@@ -333,12 +348,19 @@
                         </div>
                         <div class="field full">
                             <label for="articleContent">Article text / video summary</label>
-                            <textarea id="articleContent" maxlength="50000" required></textarea>
+                            <div class="editor-toolbar" role="toolbar" aria-label="Article formatting">
+                                <button type="button" class="secondary" data-editor-command="bold" aria-label="Bold"><strong>B</strong></button>
+                                <button type="button" class="secondary" data-editor-command="italic" aria-label="Italic"><em>I</em></button>
+                                <button type="button" class="secondary" data-editor-command="insertUnorderedList" aria-label="Bulleted list">List</button>
+                                <button type="button" class="secondary" data-editor-command="formatBlock" data-editor-value="blockquote" aria-label="Quote">Quote</button>
+                            </div>
+                            <div id="articleContent" class="rich-text-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-required="true" aria-label="Article text / video summary"></div>
+                            <small>Paste or drop images into the editor to upload them and insert them into the article.</small>
                         </div>
                         <div class="field full">
                             <label for="inlineArticleImage">Insert an image into the article</label>
                             <input id="inlineArticleImage" type="file" accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif">
-                            <small>Place the cursor in the article text where the image should go, then choose a JPEG, PNG, WebP, or AVIF image up to 8 MB. It will be inserted between paragraphs.</small>
+                            <small>Place the cursor in the article text, then select a JPEG, PNG, WebP, or AVIF image up to 8 MB.</small>
                         </div>
                         <label class="checkbox-field field full">
                             <span><input id="articleBreaking" type="checkbox"> Mark as breaking news</span>

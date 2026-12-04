@@ -61,6 +61,7 @@
     let pendingTopic = false;
     let pendingSubscribe = false;
     let pendingStory = false;
+    let pendingConfirmationRedirect = null;
     let storyRefreshInProgress = false;
     let registrationFeeDue = true;
     let accountStatusRequestId = 0;
@@ -317,7 +318,7 @@
         if (!value) return null;
         try {
             const target = new URL(value, window.location.origin);
-            if (target.origin !== window.location.origin || !/^\/article(?:\/|\.html$)/.test(target.pathname)) {
+            if (target.origin !== window.location.origin || !/^\/article(?:\/|$)/.test(target.pathname)) {
                 return null;
             }
             return `${target.pathname}${target.search}${target.hash}`;
@@ -652,6 +653,9 @@
         confirmPassword.required = isSignup;
         $('#loginPassword').autocomplete = isSignup ? 'new-password' : 'current-password';
         $('#passwordHelp').hidden = !isSignup;
+        $('#signupConfirmation').hidden = true;
+        $('#loginForm').hidden = false;
+        $('#resendConfirmationMessage').textContent = '';
         if (isSignup) {
             if (!firstName.value.trim() && $('#subscribeFirstName').value.trim()) firstName.value = $('#subscribeFirstName').value.trim();
             if (!otherNames.value.trim() && $('#subscribeOtherNames').value.trim()) otherNames.value = $('#subscribeOtherNames').value.trim();
@@ -777,6 +781,19 @@
     const initializePage = () => {
         const pageQuery = new URLSearchParams(window.location.search);
         const articleReturnUrl = resolveArticleReturnUrl(pageQuery.get('returnTo'));
+        const getConfirmationRedirectUrl = () => {
+            const redirectUrl = new URL('/', window.location.origin);
+            redirectUrl.searchParams.set('login', '1');
+            if (articleReturnUrl) redirectUrl.searchParams.set('returnTo', articleReturnUrl);
+            return redirectUrl.href;
+        };
+        const showSignupConfirmation = (email) => {
+            $('#signupConfirmationEmail').textContent = email;
+            $('#loginForm').hidden = true;
+            $('#signupConfirmation').hidden = false;
+            $('#resendConfirmationMessage').textContent = '';
+            $('#resendConfirmationButton').focus();
+        };
         $('#year').textContent = String(new Date().getFullYear());
         Object.values(modals).forEach((modal) => {
             if (modal) modal.setAttribute('aria-hidden', 'true');
@@ -878,18 +895,14 @@
             }
             try {
                 requireClient();
-                const emailRedirectUrl = new URL(window.location.href);
-                emailRedirectUrl.search = '';
-                emailRedirectUrl.hash = '';
-                emailRedirectUrl.searchParams.set('login', '1');
-                if (articleReturnUrl) emailRedirectUrl.searchParams.set('returnTo', articleReturnUrl);
+                const emailRedirectTo = getConfirmationRedirectUrl();
                 const result = authMode === 'signup'
                     ? await client.auth.signUp({
                         email,
                         password,
                         options: {
                             data: { full_name: legalName },
-                            emailRedirectTo: emailRedirectUrl.href
+                            emailRedirectTo
                         }
                     })
                     : await client.auth.signInWithPassword({ email, password });
@@ -901,15 +914,12 @@
                         if (signOutError) throw signOutError;
                     }
                     if (authMode === 'signup') pendingSubscribe = !articleReturnUrl;
-                    showInlineMessage(
-                        loginMessage,
-                        authMode === 'signup'
-                            ? articleReturnUrl
-                                ? 'Check your email and confirm your address. Then sign in to return to this story.'
-                                : 'Check your email and confirm your address. Then log in to choose a plan and read the full news.'
-                            : 'Confirm your email address before signing in to read the full news.',
-                        false
-                    );
+                    if (authMode === 'signup') {
+                        pendingConfirmationRedirect = emailRedirectTo;
+                        showSignupConfirmation(email);
+                    } else {
+                        showInlineMessage(loginMessage, 'Confirm your email address before signing in to read the full news.', false);
+                    }
                     return;
                 }
                 activeUser = result.data.user;
@@ -917,6 +927,8 @@
                 setSubscriptionIdentity(activeUser);
                 showInlineMessage(loginMessage, '', false);
                 $('#loginForm').reset();
+                $('#signupConfirmation').hidden = true;
+                pendingConfirmationRedirect = null;
                 if (articleReturnUrl) {
                     closeAllModals();
                     window.location.replace(articleReturnUrl);
@@ -951,6 +963,40 @@
         $('#switchToSubscribe').addEventListener('click', (event) => {
             event.preventDefault();
             setAuthMode(authMode === 'signup' ? 'login' : 'signup');
+        });
+        $('#resendConfirmationButton').addEventListener('click', async (event) => {
+            const button = event.currentTarget;
+            button.disabled = true;
+            showInlineMessage($('#resendConfirmationMessage'), 'Sending confirmation email…', false);
+            try {
+                requireClient();
+                const { error } = await client.auth.resend({
+                    type: 'signup',
+                    email: $('#signupConfirmationEmail').textContent.trim(),
+                    options: { emailRedirectTo: pendingConfirmationRedirect || getConfirmationRedirectUrl() }
+                });
+                if (error) throw error;
+                showInlineMessage($('#resendConfirmationMessage'), 'A new confirmation email has been sent. Check your inbox and spam folder.', false);
+            } catch (error) {
+                showInlineMessage($('#resendConfirmationMessage'), `Could not resend confirmation email: ${errorMessage(error)}`, true);
+            } finally {
+                button.disabled = false;
+            }
+        });
+        $('#backToLoginFromConfirmation').addEventListener('click', () => {
+            setAuthMode('login');
+            $('#loginEmail').focus();
+        });
+        $$('.password-toggle').forEach((button) => {
+            button.addEventListener('click', () => {
+                const input = button.closest('.password-input').querySelector('input');
+                const showPassword = input.type === 'password';
+                input.type = showPassword ? 'text' : 'password';
+                button.textContent = showPassword ? 'Hide' : 'Show';
+                button.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+                button.setAttribute('aria-pressed', String(showPassword));
+                input.focus();
+            });
         });
 
         $('#switchToLogin').addEventListener('click', (event) => {
@@ -1059,16 +1105,14 @@
                 const email = String(user.email || '').trim().toLowerCase();
                 if (!email) throw new Error('Your account does not have a verified email address. Sign in with an email-confirmed account before subscribing.');
                 const paymentMethod = $('input[name="paymentMethod"]:checked').value;
-                if (!['mpesa', 'paypal'].includes(paymentMethod)) {
-                    throw new Error('Choose M-Pesa or PayPal as your payment method.');
-                }
+                if (paymentMethod !== 'mpesa') throw new Error('Choose M-Pesa as your payment method.');
                 const normalizedPhone = normalizeKenyanMobile($('#subscribePhone').value);
                 if (paymentMethod === 'mpesa' && !normalizedPhone) {
                     showInlineMessage(subscriptionMessage, 'Enter a valid Kenyan mobile number, such as 0712345678, 0112345678, or +254712345678.', true);
                     $('#subscribePhone').focus();
                     return;
                 }
-                const phone = paymentMethod === 'mpesa' ? normalizedPhone : '';
+                const phone = normalizedPhone;
                 if (paymentMethod === 'mpesa') {
                     const { data: payment, error: paymentError } = await client.functions.invoke('hyper-api', {
                         body: {
@@ -1142,38 +1186,6 @@
                     return;
                 }
 
-                const { data: pendingRows, error: pendingError } = await client
-                    .from('subscriptions')
-                    .select('id')
-                    .eq('user_id', user.id)
-                    .eq('status', 'pending')
-                    .limit(1);
-                if (pendingError) throw pendingError;
-                if (Array.isArray(pendingRows) && pendingRows.length) {
-                    showInlineMessage(subscriptionMessage, 'You already have a pending subscription request. The newsroom will verify its payment reference.', false);
-                    return;
-                }
-                const paymentReference = $('#paymentReference').value.trim();
-                if (!paymentReference) throw new Error('Enter the payment reference so the newsroom can verify your request.');
-                const { error } = await client.from('subscriptions').insert({
-                    user_id: user.id,
-                    full_name: fullName,
-                    email,
-                    phone,
-                    plan: planId,
-                    amount_kes: plan.amount,
-                    payment_method: paymentMethod,
-                    payment_reference: paymentReference
-                });
-                if (error) throw error;
-                this.reset();
-                $('input[name="paymentMethod"][value="mpesa"]').checked = true;
-                updatePaymentUI();
-                showInlineMessage(
-                    subscriptionMessage,
-                    `${plan.label} request recorded as pending. The newsroom must verify the Ksh ${plan.amount.toLocaleString('en-KE')} payment before your subscription becomes active.`,
-                    false
-                );
             } catch (error) {
                 showInlineMessage(subscriptionMessage, `Subscription request failed: ${errorMessage(error)}`, true);
             } finally {
@@ -1187,21 +1199,10 @@
             const checked = $('input[name="paymentMethod"]:checked');
             if (!checked) return;
             checked.closest('.payment-method').classList.add('selected');
-            const referencePlaceholders = {
-                paypal: 'Enter PayPal transaction ID'
-            };
-            const referenceInput = $('#paymentReference');
-            const isMpesa = checked.value === 'mpesa';
             const phoneInput = $('#subscribePhone');
-            $('#subscribePhoneGroup').hidden = !isMpesa;
-            phoneInput.required = isMpesa;
-            $('#paymentReferenceGroup').hidden = isMpesa;
-            referenceInput.required = !isMpesa;
-            referenceInput.placeholder = referencePlaceholders[checked.value];
-            $('#subscriptionCheckoutNote').textContent = isMpesa
-                ? 'M-Pesa sends an automatic STK Push through hyper-api.'
-                : 'Send payment to theskynationmedia@gmail.com and enter your PayPal transaction ID. Requests stay pending until verified.';
-            $('#paymentReferenceHelp').textContent = 'Enter your PayPal transaction ID; the newsroom will verify it before activating your subscription.';
+            $('#subscribePhoneGroup').hidden = false;
+            phoneInput.required = true;
+            $('#subscriptionCheckoutNote').textContent = 'M-Pesa sends an automatic STK Push through hyper-api.';
         };
         $$('input[name="paymentMethod"]').forEach((radio) => radio.addEventListener('change', updatePaymentUI));
         updatePaymentUI();

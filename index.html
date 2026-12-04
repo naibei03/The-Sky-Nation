@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>The Sky Nation</title>
+    <link rel="canonical" href="https://skynation.co.ke/">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
@@ -247,11 +248,31 @@
         .form-group textarea { min-height: 150px; resize: vertical; }
         .form-group input:focus,
         .form-group select:focus,
-        .form-group textarea:focus {
+        .form-group textarea:focus,
+        .form-group [contenteditable="true"]:focus {
             outline: none;
             border-color: var(--primary-blue);
             box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.12);
         }
+        .password-input { position: relative; }
+        .password-input input { padding-right: 5.5rem; }
+        .password-toggle {
+            position: absolute;
+            top: 50%;
+            right: 0.4rem;
+            transform: translateY(-50%);
+            padding: 0.45rem 0.6rem;
+            border: 0;
+            border-radius: 4px;
+            background: transparent;
+            color: var(--primary-blue);
+            font-family: inherit;
+            font-size: 0.82rem;
+            font-weight: 600;
+            line-height: 1.2;
+            cursor: pointer;
+        }
+        .password-toggle:hover { background: #eff6ff; }
 
         .form-submit {
             width: 100%;
@@ -270,6 +291,10 @@
         .form-footer { margin-top: 1rem; text-align: center; font-size: 0.9rem; }
         .form-footer a { color: var(--primary-blue); text-decoration: none; }
         .form-footer a:hover { text-decoration: underline; }
+        .signup-confirmation { margin-top: 1rem; padding: 1rem; border: 1px solid #bfdbfe; border-radius: 8px; background: #eff6ff; }
+        .signup-confirmation h3 { margin: 0 0 0.5rem; color: var(--primary-blue); }
+        .signup-confirmation p { margin: 0.5rem 0 1rem; }
+        .secondary-button { display: block; width: 100%; margin-top: 0.65rem; padding: 0.7rem; border: 1px solid #cbd5e1; border-radius: 4px; background: #fff; color: var(--primary-blue); font: inherit; font-weight: 600; cursor: pointer; }
 
         .form-title { margin-bottom: 1.5rem; color: var(--primary-blue); text-align: center; }
         .checkout-placeholder, .submission-note {
@@ -1393,22 +1418,7 @@
                                 <div>Automatic STK Push via hyper-api.</div>
                             </div>
                         </label>
-                        <label class="payment-method">
-                            <input type="radio" name="paymentMethod" value="paypal">
-                            <i class="fab fa-paypal payment-icon"></i>
-                            <div>
-                                <span>PayPal</span>
-                                <div>
-                                    Send payment to <strong>theskynationmedia@gmail.com</strong>.
-                                </div>
-                            </div>
-                        </label>
                     </div>
-                </div>
-                <div class="form-group" id="paymentReferenceGroup">
-                    <label for="paymentReference">Payment reference</label>
-                    <input type="text" id="paymentReference" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Enter PayPal transaction ID" aria-describedby="paymentReferenceHelp">
-                    <small id="paymentReferenceHelp">Enter your PayPal transaction ID; the newsroom will verify it before activating your subscription.</small>
                 </div>
                 <p class="checkout-placeholder" id="subscriptionCheckoutNote">M-Pesa sends an automatic STK Push through hyper-api.</p>
                 <p class="data-status" id="subscriptionMessage" role="status" aria-live="polite"></p>
@@ -1442,12 +1452,18 @@
                     </div>
                     <div class="form-group">
                         <label for="loginPassword">Password</label>
-                        <input type="password" id="loginPassword" minlength="8" autocomplete="current-password" required>
+                        <div class="password-input">
+                            <input type="password" id="loginPassword" minlength="8" autocomplete="current-password" required>
+                            <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false">Show</button>
+                        </div>
                         <small class="password-strength" id="passwordHelp" hidden>Use at least 8 characters with uppercase, lowercase, and a number.</small>
                     </div>
                     <div class="form-group full-width" id="signupConfirmPasswordGroup" hidden>
                         <label for="signupConfirmPassword">Confirm Password</label>
-                        <input type="password" id="signupConfirmPassword" minlength="8" autocomplete="new-password">
+                        <div class="password-input">
+                            <input type="password" id="signupConfirmPassword" minlength="8" autocomplete="new-password">
+                            <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false">Show</button>
+                        </div>
                     </div>
                 </div>
                 <div class="form-group" style="text-align: right;">
@@ -1459,6 +1475,13 @@
                     Don't have an account? <a href="#" id="switchToSubscribe">Create an account</a>
                 </div>
             </form>
+            <section id="signupConfirmation" class="signup-confirmation" aria-live="polite" hidden>
+                <h3>Confirm your email address</h3>
+                <p>We sent a confirmation link to <strong id="signupConfirmationEmail"></strong>. Check your inbox and spam folder, then click the link to activate your account.</p>
+                <button class="form-submit" id="resendConfirmationButton" type="button">Resend confirmation email</button>
+                <p class="data-status" id="resendConfirmationMessage" role="status" aria-live="polite"></p>
+                <button class="secondary-button" id="backToLoginFromConfirmation" type="button">Back to sign in</button>
+            </section>
         </div>
     </div>
 
@@ -1686,7 +1709,7 @@
             <div class="breaking-news-content" id="breakingNewsContent">
                 <div class="breaking-news-track" id="breakingNewsTrack">
                     <div class="breaking-news-group">
-                        <a id="breakingNewsLink" href="article.html"></a>
+                        <a id="breakingNewsLink" href="/article"></a>
                     </div>
                     <div class="breaking-news-group" aria-hidden="true">
                         <span id="breakingNewsCopy"></span>

@@ -4,6 +4,7 @@
     await (window.skyNationSupabaseReady || Promise.resolve());
     const client = window.skyNationSupabase;
     const $ = (selector) => document.querySelector(selector);
+    const $$ = (selector) => Array.from(document.querySelectorAll(selector));
     const loginPanel = $('#loginPanel');
     const mfaPanel = $('#mfaPanel');
     const mfaEnrollment = $('#mfaEnrollment');
@@ -213,6 +214,278 @@
         }
     };
 
+    const articleEditor = $('#articleContent');
+    let savedArticleEditorRange = null;
+    let activeInlineImageUploads = 0;
+    const unsafeArticleTags = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'SVG', 'MATH']);
+    const articleBlockTags = new Set(['P', 'DIV', 'H2', 'H3', 'BLOCKQUOTE', 'UL', 'OL', 'LI']);
+    const articleInlineTags = new Set(['STRONG', 'B', 'EM', 'I', 'U', 'S', 'SUB', 'SUP', 'A', 'BR']);
+
+    const safeArticleImageUrl = (value) => {
+        if (!value) return null;
+        try {
+            const url = new URL(value, window.location.href);
+            return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+        } catch (error) {
+            return null;
+        }
+    };
+
+    const cleanInlineNode = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent || '');
+        if (node.nodeType !== Node.ELEMENT_NODE) return document.createDocumentFragment();
+        const tag = node.tagName;
+        if (unsafeArticleTags.has(tag)) return document.createDocumentFragment();
+        if (tag === 'IMG') {
+            const src = safeArticleImageUrl(node.getAttribute('src'));
+            if (!src) return document.createDocumentFragment();
+            const image = document.createElement('img');
+            image.src = src;
+            image.alt = (node.getAttribute('alt') || 'Article image').slice(0, 300);
+            image.className = 'editor-inline-image';
+            return image;
+        }
+        if (tag === 'FIGURE') {
+            const imageNode = node.querySelector('img');
+            return imageNode ? cleanInlineNode(imageNode) : document.createDocumentFragment();
+        }
+        if (articleInlineTags.has(tag)) {
+            const element = document.createElement(tag.toLowerCase());
+            if (tag === 'A') {
+                const href = safeHttpUrl(node.getAttribute('href'));
+                if (!href) {
+                    const fragment = document.createDocumentFragment();
+                    Array.from(node.childNodes).forEach((child) => fragment.append(cleanInlineNode(child)));
+                    return fragment;
+                }
+                element.href = href;
+            }
+            Array.from(node.childNodes).forEach((child) => element.append(cleanInlineNode(child)));
+            return element;
+        }
+        const fragment = document.createDocumentFragment();
+        Array.from(node.childNodes).forEach((child) => fragment.append(cleanInlineNode(child)));
+        return fragment;
+    };
+
+    const serializeArticleEditor = (root = articleEditor) => {
+        const parsed = new DOMParser().parseFromString(root.innerHTML, 'text/html');
+        const output = document.createElement('div');
+        let paragraph = document.createElement('p');
+        const flushParagraph = () => {
+            if (paragraph.hasChildNodes()) output.append(paragraph);
+            paragraph = document.createElement('p');
+        };
+        const appendNode = (node) => {
+            if (node.nodeType === Node.TEXT_NODE) {
+                if (node.textContent.trim()) paragraph.append(document.createTextNode(node.textContent));
+                return;
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE) return;
+            const tag = node.tagName;
+            if (tag === 'IMG' || tag === 'FIGURE') {
+                const cleanImage = cleanInlineNode(node);
+                if (cleanImage.nodeName === 'IMG') {
+                    flushParagraph();
+                    const figure = document.createElement('figure');
+                    figure.append(cleanImage);
+                    output.append(figure);
+                }
+                return;
+            }
+            if (articleBlockTags.has(tag)) {
+                flushParagraph();
+                if (tag === 'P' || tag === 'DIV' || tag === 'LI') {
+                    Array.from(node.childNodes).forEach(appendNode);
+                    flushParagraph();
+                    return;
+                }
+                const element = document.createElement(tag.toLowerCase());
+                if (tag === 'UL' || tag === 'OL') {
+                    Array.from(node.children).filter((child) => child.tagName === 'LI').forEach((item) => {
+                        const listItem = document.createElement('li');
+                        Array.from(item.childNodes).forEach((child) => listItem.append(cleanInlineNode(child)));
+                        if (listItem.hasChildNodes()) element.append(listItem);
+                    });
+                } else {
+                    Array.from(node.childNodes).forEach((child) => element.append(cleanInlineNode(child)));
+                }
+                if (element.hasChildNodes()) output.append(element);
+                return;
+            }
+            paragraph.append(cleanInlineNode(node));
+        };
+        Array.from(parsed.body.childNodes).forEach(appendNode);
+        flushParagraph();
+        return output.innerHTML;
+    };
+
+    const setArticleEditorContent = (value) => {
+        const content = String(value || '');
+        articleEditor.replaceChildren();
+        savedArticleEditorRange = null;
+        if (/<(?:p|div|h[1-6]|figure|img|ul|ol|blockquote|br)\b/i.test(content)) {
+            const parsed = new DOMParser().parseFromString(content, 'text/html');
+            parsed.body.childNodes.forEach((node) => {
+                if (node.nodeType === Node.TEXT_NODE && !node.textContent.trim()) return;
+                const wrapper = document.createElement('div');
+                wrapper.append(node.cloneNode(true));
+                const cleanHtml = serializeArticleEditor(wrapper);
+                const cleaned = new DOMParser().parseFromString(cleanHtml, 'text/html');
+                articleEditor.append(...Array.from(cleaned.body.childNodes));
+            });
+        } else {
+            content.split(/\r?\n\s*\r?\n/).map((part) => part.trim()).filter(Boolean).forEach((part) => {
+                const imageMatch = part.match(/^!\[([^\]\r\n]*)\]\(([^)\s]+)\)$/);
+                if (imageMatch && safeArticleImageUrl(imageMatch[2])) {
+                    const figure = document.createElement('figure');
+                    const image = document.createElement('img');
+                    image.src = safeArticleImageUrl(imageMatch[2]);
+                    image.alt = imageMatch[1] || 'Article image';
+                    image.className = 'editor-inline-image';
+                    figure.append(image);
+                    articleEditor.append(figure);
+                    return;
+                }
+                const paragraph = document.createElement('p');
+                paragraph.textContent = part;
+                articleEditor.append(paragraph);
+            });
+        }
+        if (!articleEditor.hasChildNodes()) articleEditor.append(document.createElement('p'));
+    };
+
+    const getArticleEditorRange = () => {
+        const selection = window.getSelection();
+        if (selection && selection.rangeCount && articleEditor.contains(selection.anchorNode)) {
+            savedArticleEditorRange = selection.getRangeAt(0).cloneRange();
+            return selection.getRangeAt(0).cloneRange();
+        }
+        if (savedArticleEditorRange && articleEditor.contains(savedArticleEditorRange.startContainer)) {
+            return savedArticleEditorRange.cloneRange();
+        }
+        const range = document.createRange();
+        range.selectNodeContents(articleEditor);
+        range.collapse(false);
+        return range;
+    };
+
+    const placeArticleEditorCursorAfter = (node) => {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.setStartAfter(node);
+        range.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        savedArticleEditorRange = range.cloneRange();
+    };
+
+    const insertImagePlaceholder = (range, placeholder) => {
+        range.deleteContents();
+        const startElement = range.startContainer.nodeType === Node.ELEMENT_NODE
+            ? range.startContainer
+            : range.startContainer.parentElement;
+        const block = startElement && startElement.closest('p, div');
+        if (block && block !== articleEditor && articleEditor.contains(block)) {
+            const trailingRange = range.cloneRange();
+            if (block.lastChild) trailingRange.setEndAfter(block.lastChild);
+            else trailingRange.collapse(false);
+            const trailingParagraph = document.createElement('p');
+            trailingParagraph.append(trailingRange.extractContents());
+            block.after(placeholder, trailingParagraph);
+        } else {
+            range.insertNode(placeholder);
+            placeholder.after(document.createElement('p'));
+        }
+    };
+
+    const placeArticleEditorCursorAt = (paragraph) => {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(paragraph);
+        range.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        savedArticleEditorRange = range.cloneRange();
+    };
+
+    const validateInlineImage = (file) => {
+        if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)) {
+            throw new Error('Choose a JPEG, PNG, WebP, or AVIF image.');
+        }
+        if (file.size > 8 * 1024 * 1024) throw new Error('The image must be 8 MB or smaller.');
+    };
+
+    const uploadInlineImage = async (file, insertionRange) => {
+        let uploadedPath = null;
+        let uploadCounted = false;
+        const placeholder = document.createElement('span');
+        placeholder.className = 'editor-image-uploading';
+        placeholder.contentEditable = 'false';
+        placeholder.setAttribute('role', 'status');
+        placeholder.textContent = 'Uploading image…';
+        try {
+            requireClient();
+            requireAdmin();
+            validateInlineImage(file);
+            const range = insertionRange || getArticleEditorRange();
+            insertImagePlaceholder(range, placeholder);
+            articleEditor.focus();
+            placeArticleEditorCursorAfter(placeholder);
+            activeInlineImageUploads += 1;
+            uploadCounted = true;
+            const extensionByType = {
+                'image/jpeg': 'jpg',
+                'image/png': 'png',
+                'image/webp': 'webp',
+                'image/avif': 'avif'
+            };
+            const extension = file.name && file.name.includes('.')
+                ? file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '')
+                : extensionByType[file.type];
+            uploadedPath = `${adminUser.id}/${crypto.randomUUID()}.${extension || 'img'}`;
+            const { error: uploadError } = await client.storage
+                .from('article-images')
+                .upload(uploadedPath, file, {
+                    cacheControl: '3600',
+                    contentType: file.type,
+                    upsert: false
+                });
+            if (uploadError) throw uploadError;
+            const imageUrl = client.storage.from('article-images').getPublicUrl(uploadedPath).data.publicUrl;
+            if (!safeHttpUrl(imageUrl)) throw new Error('The uploaded image URL is invalid.');
+            const image = document.createElement('img');
+            image.src = imageUrl;
+            image.alt = (file.name || 'Article image').replace(/\.[^.]+$/, '').replace(/\s+/g, ' ').trim() || 'Article image';
+            image.className = 'editor-inline-image';
+            const figure = document.createElement('figure');
+            figure.append(image);
+            if (!placeholder.isConnected) throw new Error('The image insertion point was removed before the upload finished.');
+            placeholder.replaceWith(figure);
+            pendingInlineImageUploads.set(imageUrl, uploadedPath);
+            uploadedPath = null;
+            const trailingParagraph = figure.nextElementSibling;
+            if (trailingParagraph && trailingParagraph.tagName === 'P') placeArticleEditorCursorAt(trailingParagraph);
+            else placeArticleEditorCursorAfter(figure);
+            setStatus(publishStatus, 'Image uploaded and inserted into the article.', 'success');
+        } catch (error) {
+            placeholder.remove();
+            let message = `Inline image could not be added: ${errorMessage(error)}`;
+            if (uploadedPath) {
+                try {
+                    const { error: cleanupError } = await client.storage.from('article-images').remove([uploadedPath]);
+                    if (cleanupError) message += ` Cleanup failed: ${errorMessage(cleanupError)}`;
+                } catch (cleanupError) {
+                    message += ` Cleanup failed: ${errorMessage(cleanupError)}`;
+                }
+            }
+            setStatus(publishStatus, message, 'error');
+            console.error('Inserting an inline article image failed:', error);
+        } finally {
+            if (uploadCounted) activeInlineImageUploads = Math.max(0, activeInlineImageUploads - 1);
+        }
+    };
+
     const webhookStorageKey = 'skyNationAutoShareWebhookUrl';
     const webhookInput = $('#shareWebhookUrl');
     let pendingVideoCaption = '';
@@ -274,9 +547,9 @@
     };
 
     const createPostUrl = (article) => {
-        const url = new URL('/article.html', window.location.origin);
+        const slug = slugifyTitle(article && article.title, article && article.id);
+        const url = new URL(`/article/${encodeURIComponent(slug)}`, window.location.origin);
         if (article && article.id) url.searchParams.set('id', String(article.id));
-        else url.searchParams.set('slug', slugifyTitle(article && article.title, article && article.id));
         return url.href;
     };
 
@@ -920,7 +1193,7 @@
         $('#articleTitle').value = article.title || '';
         $('#articleCategory').value = article.category || '';
         $('#articleAuthor').value = article.author || '';
-        $('#articleContent').value = article.content || '';
+        setArticleEditorContent(article.content || '');
         $('#publicationType').value = article.content_type === 'video' ? 'video' : 'article';
         $('#publicationStatus').value = article.publication_status === 'draft' ? 'draft' : 'published';
         $('#videoUrl').value = article.video_url || '';
@@ -960,6 +1233,8 @@
         }
         const savedWebhook = webhookInput.value;
         $('#articleForm').reset();
+        articleEditor.replaceChildren(document.createElement('p'));
+        savedArticleEditorRange = null;
         webhookInput.value = savedWebhook;
         editingArticle = null;
         $('#editingArticleId').value = '';
@@ -977,67 +1252,96 @@
         const input = event.currentTarget;
         const file = input.files[0] || null;
         if (!file) return;
-        let uploadedPath = null;
-        let inserted = false;
-        try {
-            requireClient();
-            requireAdmin();
-            if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)) {
-                throw new Error('Choose a JPEG, PNG, WebP, or AVIF image.');
-            }
-            if (file.size > 8 * 1024 * 1024) {
-                throw new Error('The image must be 8 MB or smaller.');
-            }
-            const extension = file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : 'img';
-            uploadedPath = `${adminUser.id}/${crypto.randomUUID()}.${extension.replace(/[^a-z0-9]/g, '') || 'img'}`;
-            const { error: uploadError } = await client.storage
-                .from('article-images')
-                .upload(uploadedPath, file, {
-                    cacheControl: '3600',
-                    contentType: file.type,
-                    upsert: false
-                });
-            if (uploadError) throw uploadError;
+        await uploadInlineImage(file, getArticleEditorRange());
+        input.value = '';
+    };
 
-            const imageUrl = client.storage.from('article-images').getPublicUrl(uploadedPath).data.publicUrl;
-            if (!safeHttpUrl(imageUrl)) throw new Error('The uploaded image URL is invalid.');
-            const altText = file.name
-                .replace(/\.[^.]+$/, '')
-                .replace(/[\[\]()\\\r\n]/g, ' ')
-                .replace(/\s+/g, ' ')
-                .trim() || 'Article image';
-            const marker = `\n\n![${altText}](${imageUrl})\n\n`;
-            const textarea = $('#articleContent');
-            const start = textarea.selectionStart;
-            const end = textarea.selectionEnd;
-            if (textarea.value.length - (end - start) + marker.length > textarea.maxLength) {
-                throw new Error('There is not enough room in the article text to insert this image.');
+    const clipboardImageFiles = async (clipboardData) => {
+        const files = Array.from(clipboardData.items || [])
+            .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+            .map((item) => item.getAsFile())
+            .filter(Boolean);
+        if (files.length) return files;
+        const imageFile = Array.from(clipboardData.files || []).find((file) => file.type.startsWith('image/'));
+        if (imageFile) return [imageFile];
+
+        const html = clipboardData.getData('text/html');
+        const imageSource = html && /<img\b/i.test(html)
+            ? new DOMParser().parseFromString(html, 'text/html').querySelector('img')?.getAttribute('src')
+            : String(clipboardData.getData('text/uri-list') || '').split(/\r?\n/).find((line) => line && !line.startsWith('#'));
+        if (!imageSource) return [];
+        if (imageSource.startsWith('data:image/')) {
+            const response = await fetch(imageSource);
+            const blob = await response.blob();
+            return [new File([blob], 'pasted-image', { type: blob.type })];
+        }
+        const response = await fetch(imageSource, { mode: 'cors' });
+        if (!response.ok) throw new Error('The copied web image could not be downloaded. Try copying the image itself or save it and drop the file here.');
+        const blob = await response.blob();
+        if (!blob.type.startsWith('image/')) throw new Error('The copied item is not an image.');
+        return [new File([blob], 'pasted-image', { type: blob.type })];
+    };
+
+    const handleArticleImagePaste = (event) => {
+        const clipboardData = event.clipboardData;
+        if (!clipboardData) return;
+        const containsImageFile = Array.from(clipboardData.items || [])
+            .some((item) => item.kind === 'file' && item.type.startsWith('image/'))
+            || Array.from(clipboardData.files || []).some((file) => file.type.startsWith('image/'));
+        const containsHtmlImage = /<img\b/i.test(clipboardData.getData('text/html'));
+        if (!containsImageFile && !containsHtmlImage) return;
+        event.preventDefault();
+        let range = getArticleEditorRange();
+        clipboardImageFiles(clipboardData).then(async (files) => {
+            if (!files.length) throw new Error('No image data was found in the clipboard.');
+            for (const file of files) {
+                await uploadInlineImage(file, range);
+                range = getArticleEditorRange();
             }
-            textarea.setRangeText(marker, start, end, 'end');
-            textarea.focus();
-            pendingInlineImageUploads.set(imageUrl, uploadedPath);
-            inserted = true;
-            setStatus(publishStatus, 'Image uploaded and inserted into the article text.', 'success');
-        } catch (error) {
-            let message = `Inline image could not be added: ${errorMessage(error)}`;
-            if (uploadedPath && !inserted) {
-                try {
-                    const { error: cleanupError } = await client.storage.from('article-images').remove([uploadedPath]);
-                    if (cleanupError) message += ` Cleanup failed: ${errorMessage(cleanupError)}`;
-                } catch (cleanupError) {
-                    message += ` Cleanup failed: ${errorMessage(cleanupError)}`;
-                }
+        }).catch((error) => {
+            setStatus(publishStatus, `Pasted image could not be read: ${errorMessage(error)}`, 'error');
+            console.error('Reading a pasted article image failed:', error);
+        });
+    };
+
+    const handleArticleImageDrop = async (event) => {
+        const dataTransfer = event.dataTransfer;
+        const files = Array.from(dataTransfer.files || []).filter((file) => file.type.startsWith('image/'));
+        const containsHtmlImage = /<img\b/i.test(dataTransfer.getData('text/html'));
+        const containsImageUrl = Boolean(dataTransfer.getData('text/uri-list'));
+        if (!files.length && !containsHtmlImage && !containsImageUrl) return;
+        event.preventDefault();
+        let range = null;
+        if (document.caretRangeFromPoint) {
+            range = document.caretRangeFromPoint(event.clientX, event.clientY);
+        } else if (document.caretPositionFromPoint) {
+            const position = document.caretPositionFromPoint(event.clientX, event.clientY);
+            if (position) {
+                range = document.createRange();
+                range.setStart(position.offsetNode, position.offset);
+                range.collapse(true);
             }
-            setStatus(publishStatus, message, 'error');
-            console.error('Inserting an inline article image failed:', error);
-        } finally {
-            input.value = '';
+        }
+        if (!range || !articleEditor.contains(range.startContainer)) range = getArticleEditorRange();
+        let insertionRange = range;
+        const images = files.length ? files : await clipboardImageFiles(dataTransfer).catch((error) => {
+            setStatus(publishStatus, `Dropped image could not be read: ${errorMessage(error)}`, 'error');
+            console.error('Reading a dropped article image failed:', error);
+            return [];
+        });
+        for (const file of images) {
+            await uploadInlineImage(file, insertionRange);
+            insertionRange = getArticleEditorRange();
         }
     };
 
     const handlePublish = async (event) => {
         event.preventDefault();
         if (!$('#articleForm').reportValidity()) return;
+        if (activeInlineImageUploads) {
+            setStatus(publishStatus, 'Wait for inline image uploads to finish before saving.', 'error');
+            return;
+        }
         const editingId = $('#editingArticleId').value;
         const isEditing = Boolean(editingId && editingArticle && String(editingArticle.id) === editingId);
         if (editingId && !isEditing) {
@@ -1075,13 +1379,23 @@
             return;
         }
 
+        const articleTitle = $('#articleTitle').value.trim();
+        const articleSummary = serializeArticleEditor().trim();
+        if (!articleEditor.textContent.trim() && !articleEditor.querySelector('img')) {
+            setStatus(publishStatus, 'Enter the article text or video summary.', 'error');
+            articleEditor.focus();
+            return;
+        }
+        if (articleEditor.textContent.length > 50000) {
+            setStatus(publishStatus, 'Article text must be 50,000 characters or fewer.', 'error');
+            articleEditor.focus();
+            return;
+        }
         publishButton.disabled = true;
         let uploadedPath = null;
         let createdArticleId = null;
         let articleSaved = false;
         let publishedArticle = null;
-        const articleTitle = $('#articleTitle').value.trim();
-        const articleSummary = $('#articleContent').value.trim();
         const category = $('#articleCategory').value.trim();
         const targets = shouldDistribute ? getShareTargets(type) : [];
         const isPremium = $('#articlePremium').checked;
@@ -1211,6 +1525,8 @@
         } else {
             const savedWebhook = webhookInput.value;
             $('#articleForm').reset();
+            articleEditor.replaceChildren(document.createElement('p'));
+            savedArticleEditorRange = null;
             webhookInput.value = savedWebhook;
             updatePublicationType();
             if (adminUser.email) $('#articleAuthor').value = adminUser.email;
@@ -1611,6 +1927,40 @@
     $('#year').textContent = String(new Date().getFullYear());
     $('#adminLoginForm').addEventListener('submit', handleLogin);
     $('#articleForm').addEventListener('submit', handlePublish);
+    $$('.password-toggle').forEach((button) => {
+        button.addEventListener('click', () => {
+            const input = button.closest('.password-input').querySelector('input');
+            const showPassword = input.type === 'password';
+            input.type = showPassword ? 'text' : 'password';
+            button.textContent = showPassword ? 'Hide' : 'Show';
+            button.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+            button.setAttribute('aria-pressed', String(showPassword));
+            input.focus();
+        });
+    });
+    $$('.editor-toolbar button[data-editor-command]').forEach((button) => {
+        button.addEventListener('mousedown', (event) => event.preventDefault());
+        button.addEventListener('click', () => {
+            articleEditor.focus();
+            const command = button.dataset.editorCommand;
+            document.execCommand(command, false, button.dataset.editorValue || null);
+            savedArticleEditorRange = getArticleEditorRange();
+        });
+    });
+    articleEditor.addEventListener('focus', () => {
+        savedArticleEditorRange = getArticleEditorRange();
+    });
+    articleEditor.addEventListener('keyup', () => {
+        savedArticleEditorRange = getArticleEditorRange();
+    });
+    articleEditor.addEventListener('mouseup', () => {
+        savedArticleEditorRange = getArticleEditorRange();
+    });
+    articleEditor.addEventListener('paste', handleArticleImagePaste);
+    articleEditor.addEventListener('dragover', (event) => {
+        if (Array.from(event.dataTransfer.types || []).includes('Files')) event.preventDefault();
+    });
+    articleEditor.addEventListener('drop', handleArticleImageDrop);
     $('#cancelArticleEditButton').addEventListener('click', () => {
         cancelArticleEdit();
     });

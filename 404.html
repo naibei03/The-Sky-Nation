@@ -12,18 +12,20 @@
     <meta name="twitter:card" content="summary">
     <script>
         (() => {
-            const match = window.location.pathname.match(/^\/article\/([^/]+)\/?$/);
-            if (!match) return;
-
-            let slug;
-            try {
-                slug = decodeURIComponent(match[1]);
-            } catch (error) {
-                slug = match[1];
-            }
-            const params = new URLSearchParams(window.location.search);
-            params.set('slug', slug);
-            window.location.replace(`/article.html?${params.toString()}`);
+            if (!/^\/article(?:\/[^/]+)?\/?$/.test(window.location.pathname)) return;
+            fetch('/article.html', { cache: 'no-cache' })
+                .then((response) => {
+                    if (!response.ok) throw new Error('Article page could not be loaded.');
+                    return response.text();
+                })
+                .then((html) => {
+                    document.open();
+                    document.write(html);
+                    document.close();
+                })
+                .catch(() => {
+                    document.body.innerHTML = '<main><h1>Article unavailable</h1><p>The story page could not be loaded.</p><a href="/">Return to The Sky Nation</a></main>';
+                });
         })();
     </script>
 </head>
