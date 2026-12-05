@@ -117,12 +117,41 @@
     };
 
     const subscriptionPlans = {
-        daily: { amount: 19, durationDays: 1, label: '1 Day' },
-        weekly: { amount: 99, durationDays: 7, label: 'Weekly' },
-        monthly: { amount: 299, durationDays: 30, label: 'Monthly' },
-        quarterly: { amount: 199, durationDays: 90, label: '3 Months' },
-        yearly: { amount: 299, durationDays: 365, label: 'Yearly' },
-        premium: { amount: 499, durationDays: 365, label: 'Premium Articles' }
+        daily: { amount: 19, usdAmount: '0.50', durationDays: 1, label: '1 Day' },
+        weekly: { amount: 99, usdAmount: '1.50', durationDays: 7, label: 'Weekly' },
+        monthly: { amount: 199, usdAmount: '4.50', durationDays: 30, label: 'Monthly' },
+        quarterly: { amount: 399, usdAmount: '7.50', durationDays: 90, label: '3 Months' },
+        yearly: { amount: 599, usdAmount: '10.50', durationDays: 365, label: 'Yearly' },
+        premium: { amount: 999, usdAmount: '20.00', durationDays: 365, label: 'Premium Articles' }
+    };
+    const paypalRecipientEmail = 'naibeisamwel19@gmail.com';
+
+    const submitPayPalCheckout = ({ amount, itemName, custom, targetWindow }) => {
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = 'https://www.paypal.com/cgi-bin/webscr';
+        form.target = targetWindow ? targetWindow.name : '_blank';
+        const fields = {
+            cmd: '_xclick',
+            business: paypalRecipientEmail,
+            item_name: itemName,
+            amount,
+            currency_code: 'USD',
+            custom: custom || '',
+            no_shipping: '1',
+            return: new URL('/?paypal=return', window.location.origin).href,
+            cancel_return: new URL('/?paypal=cancel', window.location.origin).href
+        };
+        Object.entries(fields).forEach(([name, value]) => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = String(value);
+            form.append(input);
+        });
+        document.body.append(form);
+        form.submit();
+        form.remove();
     };
 
     const showInlineMessage = (element, message, isError) => {
@@ -1060,6 +1089,14 @@
         $('#subscribeForm').addEventListener('submit', async function (event) {
             event.preventDefault();
             if (!this.reportValidity()) return;
+            const paymentMethod = $('input[name="paymentMethod"]:checked').value;
+            const paypalWindow = paymentMethod === 'paypal'
+                ? window.open('about:blank', 'sky-nation-paypal-checkout')
+                : null;
+            if (paymentMethod === 'paypal' && !paypalWindow) {
+                showInlineMessage(subscriptionMessage, 'Allow pop-ups to continue to PayPal checkout.', true);
+                return;
+            }
             const submitButton = $('button[type="submit"]', this);
             const originalButtonText = submitButton.textContent;
             submitButton.disabled = true;
@@ -1067,6 +1104,7 @@
             const planId = $('#subscribePlan').value;
             const plan = subscriptionPlans[planId];
             if (!plan) {
+                if (paypalWindow && !paypalWindow.closed) paypalWindow.close();
                 showInlineMessage(subscriptionMessage, 'Choose a valid subscription plan.', true);
                 submitButton.disabled = false;
                 submitButton.textContent = originalButtonText;
@@ -1075,6 +1113,7 @@
             try {
                 const user = await getCurrentUser();
                 if (!user) {
+                    if (paypalWindow && !paypalWindow.closed) paypalWindow.close();
                     pendingSubscribe = true;
                     closeAllModals();
                     setAuthMode('signup');
@@ -1089,6 +1128,7 @@
                 setLoginButton(user);
                 updateAccountStatusBadge(user);
                 if (await hasActiveSubscription(user.id)) {
+                    if (paypalWindow && !paypalWindow.closed) paypalWindow.close();
                     showInlineMessage(subscriptionMessage, 'Your account already has an active subscription.', false);
                     return;
                 }
@@ -1096,6 +1136,7 @@
                 const firstName = $('#subscribeFirstName').value.trim();
                 const otherNames = $('#subscribeOtherNames').value.trim();
                 if (!firstName || !otherNames) {
+                    if (paypalWindow && !paypalWindow.closed) paypalWindow.close();
                     showInlineMessage(subscriptionMessage, 'Enter both your first name and other names as they appear on your ID.', true);
                     (!firstName ? $('#subscribeFirstName') : $('#subscribeOtherNames')).focus();
                     return;
@@ -1104,8 +1145,15 @@
                 $('#subscribeName').value = fullName;
                 const email = String(user.email || '').trim().toLowerCase();
                 if (!email) throw new Error('Your account does not have a verified email address. Sign in with an email-confirmed account before subscribing.');
-                const paymentMethod = $('input[name="paymentMethod"]:checked').value;
-                if (paymentMethod !== 'mpesa') throw new Error('Choose M-Pesa as your payment method.');
+                if (paymentMethod === 'paypal') {
+                    submitPayPalCheckout({
+                        amount: plan.usdAmount,
+                        itemName: `${plan.label} subscription`,
+                        custom: `${user.id}:${planId}`,
+                        targetWindow: paypalWindow
+                    });
+                    return;
+                }
                 const normalizedPhone = normalizeKenyanMobile($('#subscribePhone').value);
                 if (paymentMethod === 'mpesa' && !normalizedPhone) {
                     showInlineMessage(subscriptionMessage, 'Enter a valid Kenyan mobile number, such as 0712345678, 0112345678, or +254712345678.', true);
@@ -1187,6 +1235,7 @@
                 }
 
             } catch (error) {
+                if (paypalWindow && !paypalWindow.closed) paypalWindow.close();
                 showInlineMessage(subscriptionMessage, `Subscription request failed: ${errorMessage(error)}`, true);
             } finally {
                 submitButton.disabled = false;
@@ -1200,12 +1249,26 @@
             if (!checked) return;
             checked.closest('.payment-method').classList.add('selected');
             const phoneInput = $('#subscribePhone');
-            $('#subscribePhoneGroup').hidden = false;
-            phoneInput.required = true;
-            $('#subscriptionCheckoutNote').textContent = 'M-Pesa sends an automatic STK Push through hyper-api.';
+            const isMpesa = checked.value === 'mpesa';
+            $('#subscribePhoneGroup').hidden = !isMpesa;
+            phoneInput.required = isMpesa;
+            Array.from($('#subscribePlan').options).forEach((option) => {
+                const priceLabel = isMpesa ? option.dataset.mpesaLabel : option.dataset.paypalLabel;
+                if (priceLabel) option.textContent = priceLabel;
+            });
+            $('#subscriptionCheckoutNote').textContent = isMpesa
+                ? 'Instant M-Pesa mobile payment with an automatic STK Push.'
+                : 'PayPal checkout uses the fixed USD price shown for your selected plan. Access is activated after payment verification.';
         };
         $$('input[name="paymentMethod"]').forEach((radio) => radio.addEventListener('change', updatePaymentUI));
         updatePaymentUI();
+        $('#paypalDonationButton').addEventListener('click', () => {
+            submitPayPalCheckout({
+                amount: '25.00',
+                itemName: 'The Sky Nation donation (KES 1,500)',
+                custom: 'donation'
+            });
+        });
 
         $('#postTopicForm').addEventListener('submit', async function (event) {
             event.preventDefault();

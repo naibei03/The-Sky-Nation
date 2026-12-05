@@ -3,7 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>The Sky Nation</title>
+    <title>The Sky Nation | Kenyan News, Politics, Business &amp; Sports</title>
+    <meta name="description" content="The Sky Nation is an independent Kenyan newsroom covering the latest news, politics, business, sports, opinion and video stories from Kenya and beyond.">
+    <meta name="keywords" content="Kenyan news, Kenya news, politics, business, sports, opinion, videos, The Sky Nation">
+    <meta property="og:title" content="The Sky Nation | Kenyan News">
+    <meta property="og:description" content="Read the latest Kenyan news, politics, business, sports, opinion and video stories from The Sky Nation newsroom.">
+    <meta property="og:url" content="https://skynation.co.ke/">
+    <meta property="og:type" content="website">
     <link rel="canonical" href="https://skynation.co.ke/">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -27,7 +33,6 @@
                 "https://www.tiktok.com/@skynationtv01?is_from_webapp=1&sender_device=pc",
                 "https://wa.me/254707668915"
             ],
-            "email": "theskynationmedia@gmail.com",
             "telephone": "+254707668915",
             "address": {
                 "@type": "PostalAddress",
@@ -1392,18 +1397,18 @@
                     <div class="form-group" id="subscribePhoneGroup">
                         <label for="subscribePhone">M-Pesa Phone Number</label>
                         <input type="tel" id="subscribePhone" autocomplete="tel" inputmode="tel" placeholder="07XX XXX XXX or +254 7XX XXX XXX" maxlength="20" aria-describedby="subscribePhoneHelp">
-                        <small id="subscribePhoneHelp">M-Pesa payment uses an automatic STK Push through hyper-api.</small>
+                        <small id="subscribePhoneHelp">Instant M-Pesa mobile payment with an automatic STK Push.</small>
                     </div>
                     <div class="form-group">
                         <label for="subscribePlan">Subscription Plan</label>
                         <select id="subscribePlan" required>
                             <option value="">Select a plan</option>
-                            <option value="daily">1 Day — Ksh 19 (1 day access)</option>
-                            <option value="weekly">Weekly — Ksh 99 (7 days access)</option>
-                            <option value="monthly">Monthly — Ksh 299 (30 days access)</option>
-                            <option value="quarterly">3 Months — Ksh 199 (90 days access)</option>
-                            <option value="yearly">Yearly — Ksh 299 (365 days access)</option>
-                            <option value="premium">Premium Articles — Ksh 499 (365 days full access including exclusive premium stories)</option>
+                            <option value="daily" data-mpesa-label="1 Day — Ksh 19 (1 day access)" data-paypal-label="1 Day — $0.50 USD (1 day access)">1 Day — Ksh 19 (1 day access)</option>
+                            <option value="weekly" data-mpesa-label="Weekly — Ksh 99 (7 days access)" data-paypal-label="Weekly — $1.50 USD (7 days access)">Weekly — Ksh 99 (7 days access)</option>
+                            <option value="monthly" data-mpesa-label="Monthly — Ksh 199 (30 days access)" data-paypal-label="Monthly — $4.50 USD (30 days access)">Monthly — Ksh 199 (30 days access)</option>
+                            <option value="quarterly" data-mpesa-label="3 Months — Ksh 399 (90 days access)" data-paypal-label="3 Months — $7.50 USD (90 days access)">3 Months — Ksh 399 (90 days access)</option>
+                            <option value="yearly" data-mpesa-label="Yearly — Ksh 599 (365 days access)" data-paypal-label="Yearly — $10.50 USD (365 days access)">Yearly — Ksh 599 (365 days access)</option>
+                            <option value="premium" data-mpesa-label="Premium Articles — Ksh 999 (365 days full access including exclusive premium stories)" data-paypal-label="Premium Articles — $20.00 USD (365 days full access including exclusive premium stories)">Premium Articles — Ksh 999 (365 days full access including exclusive premium stories)</option>
                         </select>
                     </div>
                 </div>
@@ -1415,14 +1420,24 @@
                             <i class="fas fa-mobile-alt payment-icon"></i>
                             <div>
                                 <span>M-Pesa</span>
-                                <div>Automatic STK Push via hyper-api.</div>
+                                <div>Pay via M-Pesa Express.</div>
+                            </div>
+                        </label>
+                        <label class="payment-method">
+                            <input type="radio" name="paymentMethod" value="paypal">
+                            <i class="fab fa-paypal payment-icon"></i>
+                            <div>
+                                <span>PayPal</span>
+                                <div>Pay securely in USD.</div>
                             </div>
                         </label>
                     </div>
                 </div>
-                <p class="checkout-placeholder" id="subscriptionCheckoutNote">M-Pesa sends an automatic STK Push through hyper-api.</p>
+                <p class="checkout-placeholder" id="subscriptionCheckoutNote">Instant M-Pesa mobile payment with an automatic STK Push.</p>
+                <p class="checkout-placeholder">PayPal payments are verified before subscription access is activated.</p>
                 <p class="data-status" id="subscriptionMessage" role="status" aria-live="polite"></p>
                 <button type="submit" class="form-submit">Subscribe Now</button>
+                <button type="button" class="form-submit" id="paypalDonationButton">Donate — Ksh 1,500 / $25.00 USD with PayPal</button>
                 <div class="form-footer">
                     Already have an account? <a href="#" id="switchToLogin">Log in</a>
                 </div>
@@ -1582,7 +1597,7 @@
             <h2 style="color:var(--primary-blue);margin:1.5rem 0 0.75rem;">Our Mission &amp; Editorial Standards</h2>
             <ul style="padding-left:1.25rem;">
                 <li>Accurate and independent reporting, verified through reliable sources.</li>
-                <li>Transparent corrections and updates through <a href="mailto:theskynationmedia@gmail.com">theskynationmedia@gmail.com</a>.</li>
+                <li>Transparent corrections and updates through the newsroom's <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">WhatsApp line</a>.</li>
                 <li>Clear separation of news, opinion, analysis, and sponsored content.</li>
             </ul>
         </div>
@@ -1595,8 +1610,8 @@
             <p>Our newsroom seeks to publish accurate, fair, independent journalism. Reporters and editors verify information with reliable sources, seek responses from people or organizations criticized, and distinguish reporting from commentary and opinion.</p>
             <p>We do not knowingly publish fabricated information. Sponsored content and advertising must be identified and kept separate from independent editorial decisions.</p>
             <h3>Corrections and updates</h3>
-            <p>When we discover a material factual error, we review it promptly and correct or update the story with a clear note where appropriate. Readers may request a review by emailing <a href="mailto:theskynationmedia@gmail.com">theskynationmedia@gmail.com</a> with the article link and supporting details. We review requests but cannot promise every requested change.</p>
-            <p>Editorial contact: <a href="mailto:theskynationmedia@gmail.com">theskynationmedia@gmail.com</a>.</p>
+            <p>When we discover a material factual error, we review it promptly and correct or update the story with a clear note where appropriate. Readers may request a review by messaging the newsroom on <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">WhatsApp</a> with the article link and supporting details. We review requests but cannot promise every requested change.</p>
+            <p>Editorial contact: <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">WhatsApp the newsroom</a>.</p>
         </div>
     </div>
 
@@ -1604,7 +1619,7 @@
         <div class="policy-content">
             <button class="policy-close" type="button" aria-label="Close contact details">&times;</button>
             <h2 style="color:var(--primary-blue);margin-bottom:1rem;">Contact Us</h2>
-            <p><strong>Editorial and corrections:</strong> <a href="mailto:theskynationmedia@gmail.com">theskynationmedia@gmail.com</a></p>
+            <p><strong>Editorial and corrections:</strong> <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">WhatsApp the newsroom</a></p>
             <p><strong>Newsroom location:</strong> Naivasha-Nakuru Highway.</p>
             <p><strong>WhatsApp:</strong> <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">+254707668915</a></p>
             <p>For corrections, include the article URL and the facts or documents you would like our editors to review.</p>
@@ -1628,7 +1643,7 @@
             <p>Google AdSense and other third-party advertising partners may use cookies or similar technologies to serve and measure ads, including personalized ads based on visits to this or other websites. You can opt out of Google's personalized advertising at <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>. You can also review industry opt-out choices at <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer">aboutads.info/choices</a>. Browser settings can be used to control or delete cookies; disabling cookies may affect some site features.</p>
             <h3 style="margin-top:1rem;">Retention, security, and contact</h3>
             <p>We retain information for as long as needed for the purposes above, legal obligations, and security. We use reasonable safeguards, but no internet transmission or storage method is completely secure.</p>
-            <p>Questions or privacy requests: <a href="mailto:theskynationmedia@gmail.com">theskynationmedia@gmail.com</a>.</p>
+            <p>Questions or privacy requests: <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">contact the newsroom on WhatsApp</a>.</p>
         </div>
     </div>
 
@@ -1638,7 +1653,7 @@
             <h2 style="color:var(--primary-blue);margin-bottom:1rem;">Cookie Policy</h2>
             <p>Cookies and similar technologies may be used for essential site functions, account sessions, security, audience measurement, and advertising.</p>
             <p>Google AdSense and other advertising partners may set or read cookies to deliver, limit, and measure advertisements, including personalized advertising. You can manage Google's personalized-ad settings at <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">adssettings.google.com</a>, use <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer">aboutads.info/choices</a>, or control cookies through your browser. Blocking essential cookies may prevent sign-in or other features from working.</p>
-            <p>Contact <a href="mailto:theskynationmedia@gmail.com">theskynationmedia@gmail.com</a> with questions about this policy.</p>
+            <p>Contact the newsroom on <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">WhatsApp</a> with questions about this policy.</p>
         </div>
     </div>
 
@@ -1657,7 +1672,7 @@
             </ul>
             <h3 style="margin-top:1rem;">Content, subscriptions, and availability</h3>
             <p>Site content is provided for general information and may be updated or corrected. Subscription prices, duration, and access are shown at checkout. Payments are subject to provider verification. We may suspend access for misuse or where required by law. We do not guarantee uninterrupted availability and, to the extent permitted by law, disclaim warranties for the site and its content.</p>
-            <p>Questions about these terms: <a href="mailto:theskynationmedia@gmail.com">theskynationmedia@gmail.com</a>.</p>
+            <p>Questions about these terms: <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">contact the newsroom on WhatsApp</a>.</p>
         </div>
     </div>
 
@@ -1729,6 +1744,22 @@
             <a class="category-pill nav-link" href="#latestArticles" data-category="videos">Videos</a>
         </div>
     </nav>
+
+    <noscript>
+        <style>#homepageStatus { display: none; }</style>
+        <section class="portal-main" aria-labelledby="staticNewsDescription">
+            <h1 id="staticNewsDescription">The Sky Nation — Independent Kenyan News</h1>
+            <p>The Sky Nation is a Kenyan newsroom covering breaking news and in-depth reporting across Kenya. Explore our coverage of Kenyan news, politics, business, sports, opinion and videos, along with stories from across Africa and the world.</p>
+            <nav aria-label="News categories">
+                <a href="/?category=news#latestArticles">News</a> ·
+                <a href="/?category=politics#latestArticles">Politics</a> ·
+                <a href="/?category=business#latestArticles">Business</a> ·
+                <a href="/?category=sports#latestArticles">Sports</a> ·
+                <a href="/?category=opinion#latestArticles">Opinion</a> ·
+                <a href="/?category=videos#latestArticles">Videos</a>
+            </nav>
+        </section>
+    </noscript>
 
     <main class="portal-main">
         <p class="data-status" id="homepageStatus" role="status" aria-live="polite">Loading the latest articles…</p>
@@ -1824,7 +1855,6 @@
                 <h3>Contact Us</h3>
                 <div class="contact-info">
                     <p><a href="tel:+254707668915"><i class="fas fa-phone"></i> +254 707 668 915</a></p>
-                    <p><a href="mailto:theskynationmedia@gmail.com"><i class="fas fa-envelope"></i> theskynationmedia@gmail.com</a></p>
                     <p><i class="fas fa-map-marker-alt"></i> Naivasha-Nakuru Highway</p>
                     <p><a href="https://wa.me/254707668915" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> WhatsApp: +254707668915</a></p>
                 </div>

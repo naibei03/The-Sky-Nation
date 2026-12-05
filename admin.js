@@ -487,12 +487,15 @@
     };
 
     const webhookStorageKey = 'skyNationAutoShareWebhookUrl';
-    const webhookInput = $('#shareWebhookUrl');
+    const defaultWebhookUrl = 'https://hook.eu1.make.com/io1znhfhx8gjkes9khg14tv3k4c3pahm';
+    const webhookInput = $('#webhook-url');
     let pendingVideoCaption = '';
 
     try {
-        webhookInput.value = window.localStorage.getItem(webhookStorageKey) || '';
+        const savedWebhook = window.localStorage.getItem(webhookStorageKey);
+        webhookInput.value = savedWebhook && savedWebhook.trim() ? savedWebhook : defaultWebhookUrl;
     } catch (error) {
+        webhookInput.value = defaultWebhookUrl;
         setStatus(publishStatus, 'Webhook settings could not be restored from this browser.', 'error');
     }
 
@@ -598,6 +601,14 @@
     };
 
     const postToSocialWebhook = async (webhookUrl, payload) => {
+        if (!webhookUrl) {
+            const { data, error } = await client.functions.invoke('social-publish', { body: payload });
+            if (error) throw error;
+            if (!data || data.delivered !== true) {
+                throw new Error(data && data.error ? data.error : 'The server-side webhook did not confirm delivery.');
+            }
+            return;
+        }
         const controller = new AbortController();
         const timeoutId = window.setTimeout(() => controller.abort(), 8000);
         try {
@@ -1351,8 +1362,7 @@
         const type = $('#publicationType').value;
         const publicationStatus = $('#publicationStatus').value;
         const statusChanged = isEditing && publicationStatus !== editingArticle.publication_status;
-        const shouldDistribute = publicationStatus === 'published'
-            && (!isEditing || editingArticle.publication_status === 'draft');
+        const shouldDistribute = publicationStatus === 'published';
         const videoUrl = $('#videoUrl').value.trim();
         const safeVideoUrl = videoUrl ? safeHttpUrl(videoUrl) : null;
         if (type === 'video' && !safeVideoUrl) {
@@ -1548,48 +1558,39 @@
         }
 
         if (shouldDistribute) {
-            const payload = type === 'video'
-                ? {
-                    title: articleTitle,
-                    summary: articleSummary.slice(0, 1000),
-                    url: createPostUrl(publishedArticle),
-                    category,
-                    type,
-                    image_url: publishedArticle.image_url || null,
-                    video_url: publishedArticle.video_url || null,
-                    targets
-                }
-                : {
-                    title: articleTitle,
-                    url: createPostUrl(publishedArticle),
-                    image_url: publishedArticle.image_url || null,
-                    targets: targets.filter((target) => target === 'facebook_page' || target === 'x')
-                };
-            if (webhookUrl) {
-                try {
-                    await postToSocialWebhook(webhookUrl, payload);
-                    setStatus(publishStatus, `${type === 'video' ? 'Video' : 'Article'} published and sent to the social webhook.`, 'success');
-                    openShareActions(
-                        publishedArticle,
-                        type,
-                        articleSummary,
-                        'The webhook accepted the distribution request. Manual share shortcuts are also available.'
-                    );
-                } catch (error) {
-                    const detail = error && error.name === 'AbortError'
-                        ? 'The webhook timed out after 8 seconds.'
-                        : `The webhook could not confirm delivery: ${errorMessage(error)}`;
-                    console.error('Publishing succeeded but social webhook delivery failed:', error);
-                    setStatus(publishStatus, `${type === 'video' ? 'Video' : 'Article'} published. ${detail} Use the manual share links below.`, 'error');
-                    openShareActions(publishedArticle, type, articleSummary, detail);
-                }
-            } else {
+            const summary = new DOMParser()
+                .parseFromString(articleSummary, 'text/html')
+                .body.textContent
+                .replace(/\s+/g, ' ')
+                .trim()
+                .slice(0, 1000);
+            const payload = {
+                content_type: type === 'video' ? 'video' : 'article',
+                title: articleTitle,
+                summary,
+                image_url: publishedArticle.image_url || null,
+                url: createPostUrl(publishedArticle),
+                targets,
+                category,
+                type
+            };
+            if (type === 'video') payload.video_url = publishedArticle.video_url || null;
+            try {
+                await postToSocialWebhook(webhookUrl, payload);
+                setStatus(publishStatus, `${type === 'video' ? 'Video' : 'Article'} published and sent to the social webhook.`, 'success');
                 openShareActions(
                     publishedArticle,
                     type,
                     articleSummary,
-                    'No webhook is configured. Use these one-click share links; copy the video caption before uploading.'
+                    'The webhook accepted the distribution request. Manual share shortcuts are also available.'
                 );
+            } catch (error) {
+                const detail = error && error.name === 'AbortError'
+                    ? 'The webhook timed out after 8 seconds.'
+                    : `The webhook could not confirm delivery: ${errorMessage(error)}`;
+                console.error('Publishing succeeded but social webhook delivery failed:', error);
+                setStatus(publishStatus, `${type === 'video' ? 'Video' : 'Article'} published. ${detail} Use the manual share links below.`, 'error');
+                openShareActions(publishedArticle, type, articleSummary, detail);
             }
         } else {
             $('#postPublishShareActions').hidden = true;
@@ -1969,9 +1970,14 @@
     webhookInput.addEventListener('change', () => {
         try {
             const webhookUrl = getWebhookUrl();
-            if (webhookUrl) window.localStorage.setItem(webhookStorageKey, webhookUrl);
-            else window.localStorage.removeItem(webhookStorageKey);
-            setStatus(publishStatus, 'Webhook setting saved in this browser.', 'success');
+            if (webhookUrl) {
+                window.localStorage.setItem(webhookStorageKey, webhookUrl);
+                setStatus(publishStatus, 'Webhook setting saved in this browser.', 'success');
+            } else {
+                window.localStorage.removeItem(webhookStorageKey);
+                webhookInput.value = defaultWebhookUrl;
+                setStatus(publishStatus, 'Using the built-in webhook URL.', 'success');
+            }
         } catch (error) {
             setStatus(publishStatus, errorMessage(error), 'error');
         }

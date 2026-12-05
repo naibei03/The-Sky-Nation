@@ -367,9 +367,12 @@
         links.className = 'subscription-plan-links';
         links.setAttribute('aria-label', 'Choose a subscription plan');
         [
-            ['daily', 'Daily · Ksh 19'],
-            ['weekly', 'Weekly · Ksh 99'],
-            ['monthly', 'Monthly · Ksh 299']
+            ['daily', '1 Day · Ksh 19 / $0.50 USD'],
+            ['weekly', 'Weekly · Ksh 99 / $1.50 USD'],
+            ['monthly', 'Monthly · Ksh 199 / $4.50 USD'],
+            ['quarterly', '3 Months · Ksh 399 / $7.50 USD'],
+            ['yearly', 'Yearly · Ksh 599 / $10.50 USD'],
+            ['premium', 'Premium Articles · Ksh 999 / $20.00 USD']
         ].forEach(([plan, label]) => {
             const link = makeElement('a', label);
             link.href = `/?subscribe=1&plan=${plan}`;
@@ -388,8 +391,8 @@
         card.append(makeElement(
             'p',
             premium
-                ? 'Unlock this and all premium stories. Choose a plan to continue with M-Pesa STK Push.'
-                : 'Unlock All Premium Stories — Choose a Plan (Ksh 19 Daily, Ksh 99 Weekly, Ksh 299 Monthly).'
+                ? 'Unlock this and all premium stories. Choose a plan and pay with M-Pesa or PayPal.'
+                : 'Unlock all premium stories with a subscription. Choose a plan and pay with M-Pesa or PayPal.'
         ));
         card.append(subscriptionPlanLinks());
         return card;
