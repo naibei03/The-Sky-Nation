@@ -21,6 +21,12 @@
     const publishStatus = $('#publishStatus');
     const adFormStatus = $('#adFormStatus');
     const publishButton = $('#publishButton');
+    const downloadSitemapButton = document.createElement('button');
+    downloadSitemapButton.type = 'button';
+    downloadSitemapButton.className = 'secondary';
+    downloadSitemapButton.id = 'downloadSitemapButton';
+    downloadSitemapButton.textContent = 'Download updated sitemap.xml';
+    publishButton.insertAdjacentElement('afterend', downloadSitemapButton);
     const saveAdButton = $('#saveAdButton');
     let adminUser = null;
     let mfaFactorId = null;
@@ -554,6 +560,55 @@
         const url = new URL(`/article/${encodeURIComponent(slug)}`, window.location.origin);
         if (article && article.id) url.searchParams.set('id', String(article.id));
         return url.href;
+    };
+
+    const downloadUpdatedSitemap = async () => {
+        downloadSitemapButton.disabled = true;
+        setStatus(publishStatus, 'Loading all published articles for the sitemap…', '');
+        try {
+            const publishedArticles = [];
+            const pageSize = 1000;
+            for (let offset = 0; ; offset += pageSize) {
+                const { data, error } = await client
+                    .from('articles')
+                    .select('id,title')
+                    .eq('publication_status', 'published')
+                    .order('id', { ascending: true })
+                    .range(offset, offset + pageSize - 1);
+                if (error) throw error;
+                const page = Array.isArray(data) ? data : [];
+                publishedArticles.push(...page);
+                if (page.length < pageSize) break;
+            }
+
+            const escapeXml = (value) => String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&apos;');
+            const urls = [
+                'https://skynation.co.ke/',
+                ...publishedArticles.map((article) =>
+                    `https://skynation.co.ke/article/${encodeURIComponent(slugifyTitle(article.title, article.id))}`
+                )
+            ];
+            const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+                .map((url) => `  <url><loc>${escapeXml(url)}</loc></url>`)
+                .join('\n')}\n</urlset>\n`;
+            const sitemapUrl = URL.createObjectURL(new Blob([xml], { type: 'application/xml;charset=utf-8' }));
+            const downloadLink = document.createElement('a');
+            downloadLink.href = sitemapUrl;
+            downloadLink.download = 'sitemap.xml';
+            downloadLink.click();
+            window.setTimeout(() => URL.revokeObjectURL(sitemapUrl), 1000);
+            setStatus(publishStatus, `Downloaded sitemap.xml with ${urls.length} URLs, including all published articles and videos.`, 'success');
+        } catch (error) {
+            setStatus(publishStatus, `Could not generate the sitemap: ${errorMessage(error)}`, 'error');
+            console.error('Generating the updated sitemap failed:', error);
+        } finally {
+            downloadSitemapButton.disabled = false;
+        }
     };
 
     const openShareActions = (article, type, summary, reason) => {
@@ -1928,6 +1983,7 @@
     $('#year').textContent = String(new Date().getFullYear());
     $('#adminLoginForm').addEventListener('submit', handleLogin);
     $('#articleForm').addEventListener('submit', handlePublish);
+    downloadSitemapButton.addEventListener('click', downloadUpdatedSitemap);
     $$('.password-toggle').forEach((button) => {
         button.addEventListener('click', () => {
             const input = button.closest('.password-input').querySelector('input');

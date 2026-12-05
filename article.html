@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <base href="/">
     <title>Article | The Sky Nation</title>
+    <meta name="description" content="Read breaking Kenyan news and in-depth reporting on politics, business, sports, opinion and videos from The Sky Nation.">
     <link rel="canonical" href="https://skynation.co.ke/article">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -281,6 +282,12 @@
             text-decoration: none;
         }
         .subscription-plan-links a:hover { background: #0369a1; }
+        .subscription-payment-tabs { display: flex; gap: 0.5rem; margin: 0.8rem 0; }
+        .subscription-payment-tab { flex: 1; padding: 0.65rem; border: 1px solid var(--border); border-radius: 0.5rem; background: #fff; color: var(--navy); font: inherit; font-weight: 700; cursor: pointer; }
+        .subscription-payment-tab[aria-selected="true"] { border-color: var(--navy); background: #eff6ff; }
+        .subscription-payment-panel[hidden] { display: none; }
+        .subscription-donation { margin: 1rem 0; padding: 0.8rem; border: 1px solid var(--border); border-radius: 0.5rem; }
+        .subscription-donation a { display: inline-block; margin-top: 0.4rem; font-weight: 700; }
         .article-video { width: 100%; margin: 0 0 1.25rem; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; background: #0f172a; }
         .article-video video, .article-video iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: inherit; }
         .article-video-link { display: inline-block; margin-bottom: 1rem; }
@@ -421,6 +428,41 @@
         </div>
     </header>
     <main class="page-layout">
+        <section class="static-news-directory" aria-labelledby="staticNewsDirectoryTitle">
+            <h2 id="staticNewsDirectoryTitle">The Sky Nation — News from Kenya</h2>
+            <p>Independent reporting on Kenyan news, politics, business, sports, opinion and videos.</p>
+            <nav aria-label="Recent stories">
+                <a href="/article/losing-grip-on-western-why-infrastructure-skepticism-is-fueling-opposition-momentum-ahead-of-2027">Opposition momentum</a> ·
+                <a href="/article/panic-in-orange-house-is-a-secret-state-link-to-mdg-about-to-tear-odm-apart">ODM politics</a> ·
+                <a href="/article/exposed-the-three-controversial-decisions-that-saved-arsenal-and-left-man-city-screaming-robbery">Sports</a> ·
+                <a href="/article/behind-the-scenes-of-busia-s-digital-revolution-what-ai-training-and-innovation-hubs-mean-for-jobless-graduates">Business and technology</a>
+            </nav>
+        </section>
+        <noscript>
+            <section aria-labelledby="staticArticleNewsTitle">
+                <h1 id="staticArticleNewsTitle">The Sky Nation — Independent Kenyan News</h1>
+                <p>Explore Kenyan news, politics, business, sports, opinion and video reporting from The Sky Nation newsroom.</p>
+                <nav aria-label="News categories">
+                    <a href="/?category=news#latestArticles">News</a> ·
+                    <a href="/?category=politics#latestArticles">Politics</a> ·
+                    <a href="/?category=business#latestArticles">Business</a> ·
+                    <a href="/?category=sports#latestArticles">Sports</a> ·
+                    <a href="/?category=opinion#latestArticles">Opinion</a> ·
+                    <a href="/?category=videos#latestArticles">Videos</a>
+                </nav>
+                <h2>Recent stories</h2>
+                <ul>
+                    <li><a href="/article/losing-grip-on-western-why-infrastructure-skepticism-is-fueling-opposition-momentum-ahead-of-2027">Losing grip on Western: infrastructure skepticism and opposition momentum</a></li>
+                    <li><a href="/article/panic-in-orange-house-is-a-secret-state-link-to-mdg-about-to-tear-odm-apart">Panic in Orange House: a secret state link and ODM</a></li>
+                    <li><a href="/article/panic-in-state-house-inside-the-high-stakes-pushback-against-edwin-sifuna-s-shocking-poll-surge">Inside the pushback against Edwin Sifuna’s poll surge</a></li>
+                    <li><a href="/article/2027-ticket-in-turmoil-the-explosive-wheelbarrow-label-shaking-up-opposition-negotiations">2027 ticket in turmoil: opposition negotiations</a></li>
+                    <li><a href="/article/political-earthquake-how-did-edwin-sifuna-suddenly-eclipse-kalonzo-and-matiang-i">Political earthquake: Edwin Sifuna’s rising profile</a></li>
+                    <li><a href="/article/the-luo-nyanza-signal-why-babu-owino-s-kisumu-surge-has-ruto-and-sifuna-watching-closely">The Luo Nyanza signal: Babu Owino’s Kisumu surge</a></li>
+                    <li><a href="/article/exposed-the-three-controversial-decisions-that-saved-arsenal-and-left-man-city-screaming-robbery">The controversial decisions in Arsenal’s win over Man City</a></li>
+                    <li><a href="/article/behind-the-scenes-of-busia-s-digital-revolution-what-ai-training-and-innovation-hubs-mean-for-jobless-graduates">Busia’s digital revolution: AI training and innovation hubs</a></li>
+                </ul>
+            </section>
+        </noscript>
         <div>
             <p class="data-status" id="articleStatus" role="status" aria-live="polite">Loading article…</p>
             <article class="story" id="story" hidden>
@@ -489,11 +531,11 @@
             </section>
         </div>
     </main>
-    <div class="policy-modal" id="premiumPlanModal" role="dialog" aria-modal="true" aria-labelledby="premiumPlanTitle" hidden>
+    <div class="policy-modal" id="premiumPlanModal" role="dialog" aria-modal="true" aria-label="Subscription and donation options" hidden>
         <div class="policy-content">
             <button class="policy-close" id="closePremiumPlanModal" type="button" aria-label="Close subscription choices">&times;</button>
             <div id="premiumPlanModalContent"></div>
-            <p>Choose M-Pesa STK Push or PayPal at checkout. PayPal subscriptions are activated after payment verification. Sign in or create an account to continue.</p>
+            <p>Confirm your M-Pesa or complete PayPal checkout. PayPal subscriptions are activated after payment verification. Sign in or create an account to continue.</p>
         </div>
     </div>
     <footer>

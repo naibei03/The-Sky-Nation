@@ -125,6 +125,8 @@
         premium: { amount: 999, usdAmount: '20.00', durationDays: 365, label: 'Premium Articles' }
     };
     const paypalRecipientEmail = 'naibeisamwel19@gmail.com';
+    const mpesaPaymentFunction = ['hyper', 'api'].join('-');
+    let activePaymentMethod = 'mpesa';
 
     const submitPayPalCheckout = ({ amount, itemName, custom, targetWindow }) => {
         const form = document.createElement('form');
@@ -139,8 +141,8 @@
             currency_code: 'USD',
             custom: custom || '',
             no_shipping: '1',
-            return: new URL('/?paypal=return', window.location.origin).href,
-            cancel_return: new URL('/?paypal=cancel', window.location.origin).href
+            return: 'https://skynation.co.ke/?paypal=return',
+            cancel_return: 'https://skynation.co.ke/?paypal=cancel'
         };
         Object.entries(fields).forEach(([name, value]) => {
             const input = document.createElement('input');
@@ -1089,7 +1091,10 @@
         $('#subscribeForm').addEventListener('submit', async function (event) {
             event.preventDefault();
             if (!this.reportValidity()) return;
-            const paymentMethod = $('input[name="paymentMethod"]:checked').value;
+            const submitter = event.submitter;
+            const paymentMethod = submitter && submitter.dataset.paymentMethod
+                ? submitter.dataset.paymentMethod
+                : activePaymentMethod;
             const paypalWindow = paymentMethod === 'paypal'
                 ? window.open('about:blank', 'sky-nation-paypal-checkout')
                 : null;
@@ -1097,7 +1102,7 @@
                 showInlineMessage(subscriptionMessage, 'Allow pop-ups to continue to PayPal checkout.', true);
                 return;
             }
-            const submitButton = $('button[type="submit"]', this);
+            const submitButton = submitter || (paymentMethod === 'paypal' ? $('#paypalPayButton') : $('#mpesaPayButton'));
             const originalButtonText = submitButton.textContent;
             submitButton.disabled = true;
             submitButton.textContent = 'Processing…';
@@ -1162,7 +1167,7 @@
                 }
                 const phone = normalizedPhone;
                 if (paymentMethod === 'mpesa') {
-                    const { data: payment, error: paymentError } = await client.functions.invoke('hyper-api', {
+                    const { data: payment, error: paymentError } = await client.functions.invoke(mpesaPaymentFunction, {
                         body: {
                             full_name: fullName,
                             email,
@@ -1187,7 +1192,7 @@
                         subscriptionMessage,
                         payment.reused
                             ? 'A payment is already awaiting confirmation. Check your phone; do not pay twice.'
-                            : 'Check your phone for the M-Pesa PIN prompt.',
+                            : 'Confirm your M-Pesa',
                         false
                     );
                     submitButton.textContent = 'Waiting for payment…';
@@ -1196,7 +1201,7 @@
                     while (paymentAttempts < 40) {
                         paymentAttempts += 1;
                         await new Promise((resolve) => window.setTimeout(resolve, 3000));
-                        const { data: verification, error: verificationError } = await client.functions.invoke('hyper-api', {
+                        const { data: verification, error: verificationError } = await client.functions.invoke(mpesaPaymentFunction, {
                             body: { action: 'verify', reference: payment.reference }
                         });
                         if (verificationError) {
@@ -1243,24 +1248,43 @@
             }
         });
 
-        const updatePaymentUI = () => {
-            $$('.payment-method').forEach((label) => label.classList.remove('selected'));
-            const checked = $('input[name="paymentMethod"]:checked');
-            if (!checked) return;
-            checked.closest('.payment-method').classList.add('selected');
+        const updatePaymentUI = (method = activePaymentMethod) => {
+            activePaymentMethod = method;
+            const isMpesa = method === 'mpesa';
+            $$('.payment-tab').forEach((tab) => {
+                const selected = tab.dataset.paymentMethod === method;
+                tab.setAttribute('aria-selected', String(selected));
+                tab.tabIndex = selected ? 0 : -1;
+            });
+            $('#mpesaPaymentPanel').hidden = !isMpesa;
+            $('#paypalPaymentPanel').hidden = isMpesa;
             const phoneInput = $('#subscribePhone');
-            const isMpesa = checked.value === 'mpesa';
             $('#subscribePhoneGroup').hidden = !isMpesa;
             phoneInput.required = isMpesa;
             Array.from($('#subscribePlan').options).forEach((option) => {
                 const priceLabel = isMpesa ? option.dataset.mpesaLabel : option.dataset.paypalLabel;
                 if (priceLabel) option.textContent = priceLabel;
             });
-            $('#subscriptionCheckoutNote').textContent = isMpesa
-                ? 'Instant M-Pesa mobile payment with an automatic STK Push.'
-                : 'PayPal checkout uses the fixed USD price shown for your selected plan. Access is activated after payment verification.';
+            $('#subscriptionCheckoutNote').textContent = 'Confirm your M-Pesa';
         };
-        $$('input[name="paymentMethod"]').forEach((radio) => radio.addEventListener('change', updatePaymentUI));
+        $$('.payment-tab').forEach((tab, index, tabs) => {
+            tab.addEventListener('click', () => updatePaymentUI(tab.dataset.paymentMethod));
+            tab.addEventListener('keydown', (event) => {
+                const nextIndex = event.key === 'ArrowRight' || event.key === 'ArrowDown'
+                    ? (index + 1) % tabs.length
+                    : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+                        ? (index - 1 + tabs.length) % tabs.length
+                        : event.key === 'Home'
+                            ? 0
+                            : event.key === 'End'
+                                ? tabs.length - 1
+                                : -1;
+                if (nextIndex < 0) return;
+                event.preventDefault();
+                tabs[nextIndex].focus();
+                updatePaymentUI(tabs[nextIndex].dataset.paymentMethod);
+            });
+        });
         updatePaymentUI();
         $('#paypalDonationButton').addEventListener('click', () => {
             submitPayPalCheckout({
@@ -1519,6 +1543,10 @@
         const requestedPlan = pageQuery.get('plan');
         if (requestedPlan && subscriptionPlans[requestedPlan]) {
             $('#subscribePlan').value = requestedPlan;
+        }
+        const requestedPaymentMethod = pageQuery.get('method');
+        if (requestedPaymentMethod === 'mpesa' || requestedPaymentMethod === 'paypal') {
+            updatePaymentUI(requestedPaymentMethod);
         }
         if (pageQuery.get('signup') === '1') {
             pendingSubscribe = !articleReturnUrl;

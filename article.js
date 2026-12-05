@@ -25,6 +25,7 @@
     let articleAccessPoll = null;
     let articleViewCounted = false;
     let premiumPlanPrompted = false;
+    let subscriptionCardSequence = 0;
     let engagementRequestId = 0;
     const networkErrorMessage = 'Network error, please refresh.';
     const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
@@ -362,20 +363,21 @@
         }
     };
 
-    const subscriptionPlanLinks = () => {
+    const subscriptionPlanLinks = (method) => {
         const links = document.createElement('nav');
         links.className = 'subscription-plan-links';
-        links.setAttribute('aria-label', 'Choose a subscription plan');
+        links.setAttribute('aria-label', `Choose a ${method === 'mpesa' ? 'KES' : 'USD'} subscription plan`);
         [
-            ['daily', '1 Day · Ksh 19 / $0.50 USD'],
-            ['weekly', 'Weekly · Ksh 99 / $1.50 USD'],
-            ['monthly', 'Monthly · Ksh 199 / $4.50 USD'],
-            ['quarterly', '3 Months · Ksh 399 / $7.50 USD'],
-            ['yearly', 'Yearly · Ksh 599 / $10.50 USD'],
-            ['premium', 'Premium Articles · Ksh 999 / $20.00 USD']
-        ].forEach(([plan, label]) => {
-            const link = makeElement('a', label);
-            link.href = `/?subscribe=1&plan=${plan}`;
+            { plan: 'daily', label: '1 Day', kes: 19, usd: '0.50' },
+            { plan: 'weekly', label: 'Weekly', kes: 99, usd: '1.50' },
+            { plan: 'monthly', label: 'Monthly', kes: 199, usd: '4.50' },
+            { plan: 'quarterly', label: '3 Months', kes: 399, usd: '7.50' },
+            { plan: 'yearly', label: 'Yearly', kes: 599, usd: '10.50' },
+            { plan: 'premium', label: 'Premium Articles', kes: 999, usd: '20.00' }
+        ].forEach(({ plan, label, kes, usd }) => {
+            const price = method === 'mpesa' ? `Ksh ${kes}` : `$${usd} USD`;
+            const link = makeElement('a', `${label} · ${price}`);
+            link.href = `/?subscribe=1&plan=${plan}&method=${method}`;
             links.append(link);
         });
         return links;
@@ -394,7 +396,80 @@
                 ? 'Unlock this and all premium stories. Choose a plan and pay with M-Pesa or PayPal.'
                 : 'Unlock all premium stories with a subscription. Choose a plan and pay with M-Pesa or PayPal.'
         ));
-        card.append(subscriptionPlanLinks());
+        const methodTabs = document.createElement('div');
+        methodTabs.className = 'subscription-payment-tabs';
+        methodTabs.setAttribute('role', 'tablist');
+        methodTabs.setAttribute('aria-label', 'Choose a payment method');
+        const methodPanels = [];
+        const prefix = `subscription-${premium ? 'premium' : 'support'}-${++subscriptionCardSequence}`;
+        [
+            { id: 'mpesa', label: 'M-Pesa (KES — Kenya)' },
+            { id: 'paypal', label: 'PayPal (USD — USA & International)' }
+        ].forEach(({ id, label }, index) => {
+            const tabId = `${prefix}-${id}-tab`;
+            const panelId = `${prefix}-${id}-panel`;
+            const tab = document.createElement('button');
+            tab.type = 'button';
+            tab.className = 'subscription-payment-tab';
+            tab.id = tabId;
+            tab.setAttribute('role', 'tab');
+            tab.setAttribute('aria-controls', panelId);
+            tab.setAttribute('aria-selected', String(index === 0));
+            tab.tabIndex = index === 0 ? 0 : -1;
+            tab.textContent = label;
+
+            const panel = document.createElement('section');
+            panel.className = 'subscription-payment-panel';
+            panel.id = panelId;
+            panel.setAttribute('role', 'tabpanel');
+            panel.setAttribute('aria-labelledby', tabId);
+            panel.hidden = index !== 0;
+            panel.append(makeElement('p', id === 'mpesa' ? 'Confirm your M-Pesa' : 'Complete PayPal checkout in USD.'));
+            panel.append(subscriptionPlanLinks(id));
+            const checkoutLink = makeElement('a', id === 'mpesa' ? 'Pay with M-Pesa' : 'Pay with PayPal');
+            checkoutLink.href = `/?subscribe=1&method=${id}`;
+            panel.append(checkoutLink);
+
+            tab.addEventListener('click', () => {
+                methodTabs.querySelectorAll('[role="tab"]').forEach((item) => {
+                    const selected = item === tab;
+                    item.setAttribute('aria-selected', String(selected));
+                    item.tabIndex = selected ? 0 : -1;
+                });
+                methodPanels.forEach((item) => {
+                    item.hidden = item !== panel;
+                });
+            });
+            tab.addEventListener('keydown', (event) => {
+                const tabs = Array.from(methodTabs.querySelectorAll('[role="tab"]'));
+                const currentIndex = tabs.indexOf(tab);
+                const nextIndex = event.key === 'ArrowRight' || event.key === 'ArrowDown'
+                    ? (currentIndex + 1) % tabs.length
+                    : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+                        ? (currentIndex - 1 + tabs.length) % tabs.length
+                        : event.key === 'Home'
+                            ? 0
+                            : event.key === 'End'
+                                ? tabs.length - 1
+                                : -1;
+                if (nextIndex < 0) return;
+                event.preventDefault();
+                tabs[nextIndex].focus();
+                tabs[nextIndex].click();
+            });
+            methodTabs.append(tab);
+            methodPanels.push(panel);
+            card.append(panel);
+        });
+        const donation = document.createElement('section');
+        donation.className = 'subscription-donation';
+        donation.append(makeElement('h3', 'Support / Donation'));
+        donation.append(makeElement('p', 'Make a one-time contribution to support independent journalism.'));
+        const donationLink = makeElement('a', 'Donate — $25.00 USD / Ksh 1,500');
+        donationLink.href = '/?subscribe=1&donate=1';
+        donation.append(donationLink);
+        card.insertBefore(donation, methodPanels[0]);
+        card.insertBefore(methodTabs, methodPanels[0]);
         return card;
     };
 

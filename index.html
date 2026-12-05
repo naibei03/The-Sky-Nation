@@ -375,6 +375,14 @@
         .payment-details { display: none; margin-top: 0.5rem; padding: 0.75rem; background-color: #f9f9f9; border-radius: 4px; font-size: 0.9rem; }
         .payment-details.active { display: block; }
         .payment-icon { font-size: 1.5rem; margin-right: 1rem; color: var(--primary-blue); }
+        .payment-tabs { display: flex; gap: 0.5rem; margin: 1rem 0 0.75rem; }
+        .payment-tab { flex: 1; padding: 0.75rem; border: 1px solid var(--border-soft); border-radius: 0.5rem; background: #fff; color: var(--dark-gray); font: inherit; font-weight: 700; cursor: pointer; }
+        .payment-tab[aria-selected="true"] { border-color: var(--primary-blue); background: #eff6ff; color: var(--primary-blue); }
+        .payment-panel[hidden] { display: none !important; }
+        .support-donation { margin: 0.75rem 0 1rem; padding: 0.9rem; border: 1px solid var(--border-soft); border-radius: 0.5rem; background: #f8fafc; }
+        .support-donation h3 { margin-bottom: 0.25rem; }
+        .support-donation p { margin-bottom: 0.6rem; }
+        .support-donation button { width: 100%; }
 
         /* ================= NAV ================= */
         .main-nav {
@@ -1393,51 +1401,41 @@
                     </div>
                 </div>
                 <input type="hidden" id="subscribeName">
-                <div class="form-grid">
+                <div class="form-group">
+                    <label for="subscribePlan">Subscription Plan</label>
+                    <select id="subscribePlan" required>
+                        <option value="">Select a plan</option>
+                        <option value="daily" data-mpesa-label="1 Day — Ksh 19 (1 day access)" data-paypal-label="1 Day — $0.50 USD (1 day access)">1 Day — Ksh 19 (1 day access)</option>
+                        <option value="weekly" data-mpesa-label="Weekly — Ksh 99 (7 days access)" data-paypal-label="Weekly — $1.50 USD (7 days access)">Weekly — Ksh 99 (7 days access)</option>
+                        <option value="monthly" data-mpesa-label="Monthly — Ksh 199 (30 days access)" data-paypal-label="Monthly — $4.50 USD (30 days access)">Monthly — Ksh 199 (30 days access)</option>
+                        <option value="quarterly" data-mpesa-label="3 Months — Ksh 399 (90 days access)" data-paypal-label="3 Months — $7.50 USD (90 days access)">3 Months — Ksh 399 (90 days access)</option>
+                        <option value="yearly" data-mpesa-label="Yearly — Ksh 599 (365 days access)" data-paypal-label="Yearly — $10.50 USD (365 days access)">Yearly — Ksh 599 (365 days access)</option>
+                        <option value="premium" data-mpesa-label="Premium Articles — Ksh 999 (365 days full access including exclusive premium stories)" data-paypal-label="Premium Articles — $20.00 USD (365 days full access including exclusive premium stories)">Premium Articles — Ksh 999 (365 days full access including exclusive premium stories)</option>
+                    </select>
+                </div>
+                <section class="support-donation" aria-labelledby="supportDonationTitle">
+                    <h3 id="supportDonationTitle">Support / Donation</h3>
+                    <p>Make a one-time contribution to support independent journalism.</p>
+                    <button type="button" class="secondary" id="paypalDonationButton">Donate — $25.00 USD / Ksh 1,500</button>
+                </section>
+                <div class="payment-tabs" role="tablist" aria-label="Choose a payment method">
+                    <button class="payment-tab" id="mpesaPaymentTab" type="button" role="tab" aria-selected="true" aria-controls="mpesaPaymentPanel" data-payment-method="mpesa">M-Pesa (KES — Kenya)</button>
+                    <button class="payment-tab" id="paypalPaymentTab" type="button" role="tab" aria-selected="false" aria-controls="paypalPaymentPanel" data-payment-method="paypal" tabindex="-1">PayPal (USD — USA &amp; International)</button>
+                </div>
+                <section class="payment-panel" id="mpesaPaymentPanel" role="tabpanel" aria-labelledby="mpesaPaymentTab">
                     <div class="form-group" id="subscribePhoneGroup">
                         <label for="subscribePhone">M-Pesa Phone Number</label>
                         <input type="tel" id="subscribePhone" autocomplete="tel" inputmode="tel" placeholder="07XX XXX XXX or +254 7XX XXX XXX" maxlength="20" aria-describedby="subscribePhoneHelp">
-                        <small id="subscribePhoneHelp">Instant M-Pesa mobile payment with an automatic STK Push.</small>
+                        <small id="subscribePhoneHelp">Confirm your M-Pesa</small>
                     </div>
-                    <div class="form-group">
-                        <label for="subscribePlan">Subscription Plan</label>
-                        <select id="subscribePlan" required>
-                            <option value="">Select a plan</option>
-                            <option value="daily" data-mpesa-label="1 Day — Ksh 19 (1 day access)" data-paypal-label="1 Day — $0.50 USD (1 day access)">1 Day — Ksh 19 (1 day access)</option>
-                            <option value="weekly" data-mpesa-label="Weekly — Ksh 99 (7 days access)" data-paypal-label="Weekly — $1.50 USD (7 days access)">Weekly — Ksh 99 (7 days access)</option>
-                            <option value="monthly" data-mpesa-label="Monthly — Ksh 199 (30 days access)" data-paypal-label="Monthly — $4.50 USD (30 days access)">Monthly — Ksh 199 (30 days access)</option>
-                            <option value="quarterly" data-mpesa-label="3 Months — Ksh 399 (90 days access)" data-paypal-label="3 Months — $7.50 USD (90 days access)">3 Months — Ksh 399 (90 days access)</option>
-                            <option value="yearly" data-mpesa-label="Yearly — Ksh 599 (365 days access)" data-paypal-label="Yearly — $10.50 USD (365 days access)">Yearly — Ksh 599 (365 days access)</option>
-                            <option value="premium" data-mpesa-label="Premium Articles — Ksh 999 (365 days full access including exclusive premium stories)" data-paypal-label="Premium Articles — $20.00 USD (365 days full access including exclusive premium stories)">Premium Articles — Ksh 999 (365 days full access including exclusive premium stories)</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label>Payment method</label>
-                    <div class="payment-methods">
-                        <label class="payment-method selected">
-                            <input type="radio" name="paymentMethod" value="mpesa" checked>
-                            <i class="fas fa-mobile-alt payment-icon"></i>
-                            <div>
-                                <span>M-Pesa</span>
-                                <div>Pay via M-Pesa Express.</div>
-                            </div>
-                        </label>
-                        <label class="payment-method">
-                            <input type="radio" name="paymentMethod" value="paypal">
-                            <i class="fab fa-paypal payment-icon"></i>
-                            <div>
-                                <span>PayPal</span>
-                                <div>Pay securely in USD.</div>
-                            </div>
-                        </label>
-                    </div>
-                </div>
-                <p class="checkout-placeholder" id="subscriptionCheckoutNote">Instant M-Pesa mobile payment with an automatic STK Push.</p>
-                <p class="checkout-placeholder">PayPal payments are verified before subscription access is activated.</p>
+                    <p class="checkout-placeholder" id="subscriptionCheckoutNote">Confirm your M-Pesa</p>
+                    <button type="submit" class="form-submit" id="mpesaPayButton" data-payment-method="mpesa">Pay with M-Pesa</button>
+                </section>
+                <section class="payment-panel" id="paypalPaymentPanel" role="tabpanel" aria-labelledby="paypalPaymentTab" hidden>
+                    <p class="checkout-placeholder">PayPal checkout uses the fixed USD price shown for your selected plan. Access is activated after payment verification.</p>
+                    <button type="submit" class="form-submit" id="paypalPayButton" data-payment-method="paypal">Pay with PayPal</button>
+                </section>
                 <p class="data-status" id="subscriptionMessage" role="status" aria-live="polite"></p>
-                <button type="submit" class="form-submit">Subscribe Now</button>
-                <button type="button" class="form-submit" id="paypalDonationButton">Donate — Ksh 1,500 / $25.00 USD with PayPal</button>
                 <div class="form-footer">
                     Already have an account? <a href="#" id="switchToLogin">Log in</a>
                 </div>
@@ -1758,11 +1756,39 @@
                 <a href="/?category=opinion#latestArticles">Opinion</a> ·
                 <a href="/?category=videos#latestArticles">Videos</a>
             </nav>
+            <section aria-labelledby="staticArticleDirectoryTitle">
+                <h2 id="staticArticleDirectoryTitle">Recent stories from The Sky Nation</h2>
+                <ul>
+                    <li><a href="/article/losing-grip-on-western-why-infrastructure-skepticism-is-fueling-opposition-momentum-ahead-of-2027">Losing grip on Western: infrastructure skepticism and opposition momentum</a></li>
+                    <li><a href="/article/panic-in-orange-house-is-a-secret-state-link-to-mdg-about-to-tear-odm-apart">Panic in Orange House: a secret state link and ODM</a></li>
+                    <li><a href="/article/panic-in-state-house-inside-the-high-stakes-pushback-against-edwin-sifuna-s-shocking-poll-surge">Inside the pushback against Edwin Sifuna’s poll surge</a></li>
+                    <li><a href="/article/2027-ticket-in-turmoil-the-explosive-wheelbarrow-label-shaking-up-opposition-negotiations">2027 ticket in turmoil: opposition negotiations</a></li>
+                    <li><a href="/article/political-earthquake-how-did-edwin-sifuna-suddenly-eclipse-kalonzo-and-matiang-i">Political earthquake: Edwin Sifuna’s rising profile</a></li>
+                    <li><a href="/article/the-luo-nyanza-signal-why-babu-owino-s-kisumu-surge-has-ruto-and-sifuna-watching-closely">The Luo Nyanza signal: Babu Owino’s Kisumu surge</a></li>
+                    <li><a href="/article/exposed-the-three-controversial-decisions-that-saved-arsenal-and-left-man-city-screaming-robbery">The controversial decisions in Arsenal’s win over Man City</a></li>
+                    <li><a href="/article/behind-the-scenes-of-busia-s-digital-revolution-what-ai-training-and-innovation-hubs-mean-for-jobless-graduates">Busia’s digital revolution: AI training and innovation hubs</a></li>
+                </ul>
+            </section>
         </section>
     </noscript>
 
     <main class="portal-main">
-        <p class="data-status" id="homepageStatus" role="status" aria-live="polite">Loading the latest articles…</p>
+        <section class="portal-section" aria-labelledby="staticStoryDirectoryTitle">
+            <div class="portal-section-heading">
+                <div>
+                    <p class="portal-eyebrow">The Sky Nation · Kenya</p>
+                    <h2 id="staticStoryDirectoryTitle">Kenyan News, Politics, Business and Sports</h2>
+                    <p>Independent reporting from Kenya and beyond, with the latest stories in news, politics, business, sports, opinion and video.</p>
+                    <nav aria-label="Recent reporting">
+                        <a href="/article/losing-grip-on-western-why-infrastructure-skepticism-is-fueling-opposition-momentum-ahead-of-2027">Opposition momentum</a> ·
+                        <a href="/article/panic-in-orange-house-is-a-secret-state-link-to-mdg-about-to-tear-odm-apart">ODM politics</a> ·
+                        <a href="/article/exposed-the-three-controversial-decisions-that-saved-arsenal-and-left-man-city-screaming-robbery">Sports</a> ·
+                        <a href="/article/behind-the-scenes-of-busia-s-digital-revolution-what-ai-training-and-innovation-hubs-mean-for-jobless-graduates">Business and technology</a>
+                    </nav>
+                </div>
+            </div>
+        </section>
+        <p class="data-status" id="homepageStatus" role="status" aria-live="polite">Read the latest reporting from The Sky Nation below.</p>
 
         <section class="portal-section" id="latestArticles" aria-labelledby="currentCategory">
             <div class="portal-section-heading">
