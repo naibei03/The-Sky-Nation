@@ -74,6 +74,7 @@
         image.src = src;
         image.alt = (imageNode.getAttribute('alt') || 'Article image').slice(0, 300);
         image.loading = 'lazy';
+        image.decoding = 'async';
         figure.append(image);
         const caption = sourceNode.tagName === 'FIGURE' && sourceNode.querySelector('figcaption');
         if (caption && caption.textContent.trim()) figure.append(makeElement('figcaption', caption.textContent.trim()));
@@ -154,6 +155,7 @@
                 image.src = imageUrl;
                 image.alt = imageMatch[1] || 'Article image';
                 image.loading = 'lazy';
+                image.decoding = 'async';
                 figure.append(image);
                 container.append(figure);
                 return;
@@ -764,7 +766,13 @@
         if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         const relatedStories = $('#relatedStories');
         relatedStories.replaceChildren();
-        const latestItems = [...data]
+        const latestItems = data.map((item) => ({
+            id: item.id,
+            title: item.title,
+            category: item.category,
+            image_url: item.image_url,
+            created_at: item.created_at
+        }))
             .filter((item) => String(item.id) !== String(article.id))
             .sort((left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime());
         const category = String(article.category || '').toLowerCase();
@@ -784,6 +792,7 @@
                 image.src = imageUrl;
                 image.alt = `Illustrative image for ${item.title || 'news story'}`;
                 image.loading = 'lazy';
+                image.decoding = 'async';
                 imageWrap.append(image);
             } else {
                 imageWrap.append(makeElement('span', 'Image unavailable'));
@@ -865,6 +874,8 @@
                 const image = document.createElement('img');
                 image.src = parsed.href;
                 image.alt = `Illustrative image for ${article.title || 'news story'}`;
+                image.loading = 'eager';
+                image.decoding = 'async';
                 image.fetchPriority = 'high';
                 figure.append(image);
             } else {

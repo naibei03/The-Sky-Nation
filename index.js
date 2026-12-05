@@ -1,8 +1,7 @@
 (async () => {
     'use strict';
 
-    await (window.skyNationSupabaseReady || Promise.resolve());
-    const client = window.skyNationSupabase;
+    let client = window.skyNationSupabase || null;
     const $ = (selector, context = document) => context.querySelector(selector);
     const $$ = (selector, context = document) => Array.from(context.querySelectorAll(selector));
     const homepageStatus = $('#homepageStatus');
@@ -47,6 +46,31 @@
         terms: $('#termsModal')
     };
 
+    const homepageArticlesCacheKey = 'skyNation.homepageArticles.v1';
+    const readHomepageArticlesCache = () => {
+        try {
+            const cached = JSON.parse(sessionStorage.getItem(homepageArticlesCacheKey) || 'null');
+            if (!cached || cached.version !== 1 || !Array.isArray(cached.articles)) return null;
+            if (!cached.articles.every((article) => article && typeof article === 'object' && article.id !== undefined)) {
+                return null;
+            }
+            return cached.articles;
+        } catch (error) {
+            console.warn('Could not read cached homepage articles:', error);
+            return null;
+        }
+    };
+    const cacheHomepageArticles = (items) => {
+        try {
+            sessionStorage.setItem(homepageArticlesCacheKey, JSON.stringify({
+                version: 1,
+                articles: items
+            }));
+        } catch (error) {
+            console.warn('Could not cache homepage articles:', error);
+        }
+    };
+    const cachedHomepageArticles = readHomepageArticlesCache();
     let articles = [];
     let activeCategory = 'news';
     let spotlightStories = [];
@@ -193,6 +217,7 @@
     };
 
     const getAccountAccessStatus = async (userId) => {
+        await requireClient();
         const now = new Date().toISOString();
         const [subscriptionResult, adminResult] = await Promise.all([
             client
@@ -404,6 +429,7 @@
         image.src = imageUrl;
         image.alt = `Illustrative image for ${article.title || 'news story'}`;
         image.loading = loading;
+        image.decoding = 'async';
         if (loading === 'eager') image.fetchPriority = 'high';
         container.append(image);
     };
@@ -474,7 +500,7 @@
             spotlightTransitionTimer = window.setTimeout(() => {
                 spotlightTransitionTimer = null;
                 paint();
-            }, 240);
+            }, 300);
         } else {
             paint();
         }
@@ -582,16 +608,22 @@
     };
 
     const setupSpotlight = () => {
+        const pauseReasons = new Set();
+        const updatePauseState = (reason, shouldPause) => {
+            if (shouldPause) pauseReasons.add(reason);
+            else pauseReasons.delete(reason);
+            spotlightPaused = pauseReasons.size > 0;
+        };
         $('#spotlightPrevious').addEventListener('click', () => showSpotlight(spotlightIndex - 1));
         $('#spotlightNext').addEventListener('click', () => showSpotlight(spotlightIndex + 1));
-        latestShowcase.addEventListener('mouseenter', () => { spotlightPaused = true; });
-        latestShowcase.addEventListener('mouseleave', () => { spotlightPaused = false; });
-        latestShowcase.addEventListener('focusin', () => { spotlightPaused = true; });
+        latestShowcase.addEventListener('mouseenter', () => updatePauseState('hover', true));
+        latestShowcase.addEventListener('mouseleave', () => updatePauseState('hover', false));
+        latestShowcase.addEventListener('focusin', () => updatePauseState('focus', true));
         latestShowcase.addEventListener('focusout', (event) => {
-            if (!latestShowcase.contains(event.relatedTarget)) spotlightPaused = false;
+            if (!latestShowcase.contains(event.relatedTarget)) updatePauseState('focus', false);
         });
         showcaseViewport.addEventListener('touchstart', (event) => {
-            spotlightPaused = true;
+            updatePauseState('touch', true);
             spotlightTouchStartX = event.changedTouches[0] ? event.changedTouches[0].clientX : null;
         }, { passive: true });
         showcaseViewport.addEventListener('touchend', (event) => {
@@ -600,29 +632,22 @@
                 showSpotlight(spotlightIndex + (endX < spotlightTouchStartX ? 1 : -1));
             }
             spotlightTouchStartX = null;
-            spotlightPaused = false;
+            updatePauseState('touch', false);
         }, { passive: true });
         showcaseViewport.addEventListener('touchcancel', () => {
             spotlightTouchStartX = null;
-            spotlightPaused = false;
+            updatePauseState('touch', false);
         }, { passive: true });
         if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             window.setInterval(() => {
                 if (!spotlightPaused && !document.hidden && spotlightStories.length > 1) {
                     showSpotlight(spotlightIndex + 1);
                 }
-            }, 3000);
+            }, 2800);
         }
     };
 
-    const loadArticles = async (silent = false) => {
-        if (!client) throw new Error(networkErrorMessage);
-        if (!silent) showStatus(homepageStatus, 'Loading the latest articles…', false);
-        const { data, error } = await client.rpc('get_public_article_previews');
-        if (error) throw error;
-        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
-        articles = data;
-        renderPortal();
+    const renderBreakingNews = () => {
         const breakingArticles = newestFirst(articles.filter((article) => article.is_breaking));
         if (breakingArticles.length) {
             const track = $('#breakingNewsTrack');
@@ -650,6 +675,26 @@
         } else {
             breakingNews.hidden = true;
         }
+    };
+
+    const loadArticles = async (silent = false) => {
+        if (!silent) showStatus(homepageStatus, 'Loading the latest articles…', false);
+        await requireClient();
+        const { data, error } = await client.rpc('get_public_article_previews');
+        if (error) throw error;
+        if (!Array.isArray(data)) throw new Error(networkErrorMessage);
+        articles = data.map((article) => ({
+            id: article.id,
+            title: article.title,
+            category: article.category,
+            image_url: article.image_url,
+            is_breaking: article.is_breaking,
+            created_at: article.created_at,
+            content_type: article.content_type
+        }));
+        cacheHomepageArticles(articles);
+        renderPortal();
+        renderBreakingNews();
         clearStatus(homepageStatus);
     };
 
@@ -665,6 +710,36 @@
         } finally {
             storyRefreshInProgress = false;
         }
+    };
+
+    const initializeSupabase = async (hasCachedArticles, articleReturnUrl) => {
+        await requireClient();
+        loadArticles(hasCachedArticles).catch((error) => {
+            if (hasCachedArticles) {
+                console.error('Refreshing cached homepage articles failed:', error);
+                return;
+            }
+            renderPortal();
+            showStatus(homepageStatus, `Article service error: ${errorMessage(error)}`, true);
+            console.error('Loading articles failed:', error);
+        });
+        window.setInterval(refreshPublishedStories, 30000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) refreshPublishedStories();
+        });
+        getCurrentUser().then((user) => {
+            activeUser = user;
+            setLoginButton(activeUser);
+            if (!articleReturnUrl) ensurePaidAccountAccess(activeUser);
+        }).catch((error) => {
+            showInlineMessage(loginMessage, `Could not restore your session: ${errorMessage(error)}`, true);
+        });
+        client.auth.onAuthStateChange((_event, session) => {
+            const user = session && session.user ? session.user : null;
+            activeUser = user;
+            setLoginButton(user);
+            if (!articleReturnUrl) window.setTimeout(() => ensurePaidAccountAccess(user), 0);
+        });
     };
 
     const setAuthMode = (mode) => {
@@ -697,7 +772,11 @@
         showInlineMessage(loginMessage, '', false);
     };
 
-    const requireClient = () => {
+    const requireClient = async () => {
+        if (!client) {
+            await (window.skyNationSupabaseReady || Promise.resolve());
+            client = window.skyNationSupabase || null;
+        }
         if (!client) throw new Error(networkErrorMessage);
     };
 
@@ -708,7 +787,7 @@
     };
 
     const getCurrentUser = async () => {
-        requireClient();
+        await requireClient();
         const { data: sessionData, error: sessionError } = await client.auth.getSession();
         if (sessionError) throw sessionError;
         if (!sessionData.session) return null;
@@ -722,6 +801,7 @@
     };
 
     const hasActiveSubscription = async (userId) => {
+        await requireClient();
         const { data, error } = await client
             .from('subscriptions')
             .select('id')
@@ -735,6 +815,7 @@
     };
 
     const openStorySubmission = async (user) => {
+        await requireClient();
         activeUser = user;
         setLoginButton(user);
         updateAccountStatusBadge(user);
@@ -802,6 +883,24 @@
         }
         currentCategory.textContent = categoryLabels[activeCategory] || 'Latest News';
         setupSpotlight();
+        const hasCachedArticles = cachedHomepageArticles !== null;
+        if (hasCachedArticles) {
+            articles = cachedHomepageArticles;
+            renderPortal();
+            renderBreakingNews();
+            clearStatus(homepageStatus);
+        } else {
+            showStatus(homepageStatus, 'Loading the latest articles…', false);
+        }
+        initializeSupabase(hasCachedArticles, articleReturnUrl).catch((error) => {
+            if (hasCachedArticles) {
+                console.error('Could not initialize the homepage article refresh:', error);
+                return;
+            }
+            renderPortal();
+            showStatus(homepageStatus, `Article service error: ${errorMessage(error)}`, true);
+            console.error('Initializing homepage data failed:', error);
+        });
         archiveButton.addEventListener('click', () => {
             archiveExpanded = !archiveExpanded;
             archiveButton.setAttribute('aria-expanded', String(archiveExpanded));
@@ -814,21 +913,6 @@
             event.preventDefault();
             subscribeButton.click();
         });
-
-        if (!client) {
-            showStatus(homepageStatus, networkErrorMessage, true);
-            renderPortal();
-        } else {
-            loadArticles().catch((error) => {
-                renderPortal();
-                showStatus(homepageStatus, `Article service error: ${errorMessage(error)}`, true);
-                console.error('Loading articles failed:', error);
-            });
-            window.setInterval(refreshPublishedStories, 30000);
-            document.addEventListener('visibilitychange', () => {
-                if (!document.hidden) refreshPublishedStories();
-            });
-        }
 
         $('#subscribeBtn').addEventListener('click', (event) => {
             event.preventDefault();
@@ -844,7 +928,7 @@
                 return;
             }
             try {
-                requireClient();
+                await requireClient();
                 const { error } = await client.auth.signOut();
                 if (error) throw error;
                 activeUser = null;
@@ -891,7 +975,7 @@
                 }
             }
             try {
-                requireClient();
+                await requireClient();
                 const emailRedirectTo = getConfirmationRedirectUrl();
                 const result = authMode === 'signup'
                     ? await client.auth.signUp({
@@ -955,7 +1039,7 @@
             button.disabled = true;
             showInlineMessage($('#resendConfirmationMessage'), 'Sending confirmation email…', false);
             try {
-                requireClient();
+                await requireClient();
                 const { error } = await client.auth.resend({
                     type: 'signup',
                     email: $('#signupConfirmationEmail').textContent.trim(),
@@ -1021,7 +1105,7 @@
             submitButton.disabled = true;
             submitButton.textContent = 'Sending...';
             try {
-                requireClient();
+                await requireClient();
                 const { error } = await client.auth.resetPasswordForEmail(email, {
                     redirectTo: `${window.location.origin}${window.location.pathname}`
                 });
@@ -1069,7 +1153,7 @@
                 submitButton.disabled = true;
                 submitButton.textContent = 'Processing…';
                 try {
-                    requireClient();
+                    await requireClient();
                     const user = await getCurrentUser();
                     if (!user) {
                         pendingSubscribe = true;
@@ -1468,22 +1552,6 @@
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') closeAllModals();
         });
-
-        if (client) {
-            getCurrentUser().then((user) => {
-                activeUser = user;
-                setLoginButton(activeUser);
-                if (!articleReturnUrl) ensurePaidAccountAccess(activeUser);
-            }).catch((error) => {
-                showInlineMessage(loginMessage, `Could not restore your session: ${errorMessage(error)}`, true);
-            });
-            client.auth.onAuthStateChange((_event, session) => {
-                const user = session && session.user ? session.user : null;
-                activeUser = user;
-                setLoginButton(user);
-                if (!articleReturnUrl) window.setTimeout(() => ensurePaidAccountAccess(user), 0);
-            });
-        }
 
         const requestedPaymentMethod = pageQuery.get('method');
         const requestedPlan = pageQuery.get('plan');
