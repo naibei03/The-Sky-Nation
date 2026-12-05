@@ -365,9 +365,58 @@
         return titleSlug || `article-${String(article && article.id || '')}`;
     };
 
+    const articlePreviewPaths = new Map();
     const articleUrl = (article) => {
-        return `/article/${encodeURIComponent(articleSlug(article))}`;
+        const path = `/article/${encodeURIComponent(articleSlug(article))}`;
+        articlePreviewPaths.set(path, article);
+        return path;
     };
+
+    const saveArticlePreview = (article) => {
+        const slug = articleSlug(article);
+        const preview = {
+            id: article.id || null,
+            slug,
+            title: article.title || '',
+            summary: article.summary || article.preview || '',
+            category: article.category || 'News',
+            author_name: article.author_name || article.author || 'News Team',
+            published_at: article.published_at || article.created_at || '',
+            image_url: article.image_url || '',
+            video_url: article.video_url || '',
+            is_premium: Boolean(article.is_premium)
+        };
+        try {
+            [preview.id, preview.slug].filter(Boolean).forEach((identifier) => {
+                sessionStorage.setItem(`skynation_preview_${identifier}`, JSON.stringify(preview));
+            });
+        } catch (error) {
+            console.warn('Could not save the article preview for navigation:', error);
+        }
+    };
+
+    document.addEventListener('click', (event) => {
+        const target = event.target;
+        const link = target instanceof Element ? target.closest('a[href]') : null;
+        if (!link) return;
+        let path;
+        try {
+            const url = new URL(link.href, window.location.href);
+            if (url.origin !== window.location.origin) return;
+            path = url.pathname;
+        } catch (error) {
+            return;
+        }
+        let slug = path.split('/').filter(Boolean).pop() || '';
+        try {
+            slug = decodeURIComponent(slug);
+        } catch (error) {
+            slug = '';
+        }
+        const article = articlePreviewPaths.get(path)
+            || articles.find((item) => articleSlug(item) === slug);
+        if (article) saveArticlePreview(article);
+    }, true);
 
     const resolveArticleReturnUrl = (value) => {
         if (!value) return null;
@@ -685,9 +734,17 @@
         if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         articles = data.map((article) => ({
             id: article.id,
+            slug: article.slug || articleSlug(article),
             title: article.title,
             category: article.category,
+            summary: article.summary || article.preview || '',
+            preview: article.preview || article.summary || '',
+            author_name: article.author_name || article.author || 'News Team',
+            author: article.author || article.author_name || 'News Team',
+            published_at: article.published_at || article.created_at || '',
             image_url: article.image_url,
+            video_url: article.video_url,
+            is_premium: Boolean(article.is_premium),
             is_breaking: article.is_breaking,
             created_at: article.created_at,
             content_type: article.content_type

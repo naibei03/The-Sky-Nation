@@ -1,8 +1,7 @@
 (async () => {
     'use strict';
 
-    await (window.skyNationSupabaseReady || Promise.resolve());
-    const client = window.skyNationSupabase;
+    let client = window.skyNationSupabase || null;
     const $ = (selector) => document.querySelector(selector);
     const status = $('#articleStatus');
     const story = $('#story');
@@ -35,6 +34,14 @@
         return text === networkErrorMessage || networkFailurePattern.test(text)
             ? networkErrorMessage
             : text;
+    };
+
+    const requireClient = async () => {
+        if (!client) {
+            await (window.skyNationSupabaseReady || Promise.resolve());
+            client = window.skyNationSupabase || null;
+        }
+        if (!client) throw new Error(networkErrorMessage);
     };
 
     const appendSafeInlineNode = (sourceNode, target) => {
@@ -336,6 +343,94 @@
         return `/article/${encodeURIComponent(articleSlug(article))}`;
     };
 
+    const normalizeArticlePreview = (article, fallbackSlug = '') => {
+        const publishedAt = article.published_at || article.created_at || '';
+        const author = article.author_name || article.author || 'News Team';
+        const preview = String(article.summary || article.preview || '');
+        return {
+            id: article.id || null,
+            slug: String(article.slug || fallbackSlug || articleSlug(article)).toLowerCase(),
+            title: String(article.title || 'Untitled story'),
+            summary: preview,
+            preview,
+            category: String(article.category || 'News'),
+            author,
+            author_name: author,
+            published_at: publishedAt,
+            created_at: article.created_at || publishedAt,
+            image_url: String(article.image_url || ''),
+            video_url: String(article.video_url || ''),
+            content_type: String(article.content_type || 'article'),
+            is_premium: Boolean(article.is_premium),
+            views: Number(article.views) || 0
+        };
+    };
+
+    const readSessionValue = (key) => {
+        try {
+            const value = sessionStorage.getItem(key);
+            return value ? JSON.parse(value) : null;
+        } catch (error) {
+            console.warn(`Could not read article session cache "${key}":`, error);
+            return null;
+        }
+    };
+
+    const writeSessionValue = (key, value) => {
+        try {
+            sessionStorage.setItem(key, JSON.stringify(value));
+        } catch (error) {
+            console.warn(`Could not write article session cache "${key}":`, error);
+        }
+    };
+
+    const articleCacheKeys = (article) => [...new Set(
+        [article && article.id, article && article.slug, article && articleSlug(article)]
+            .filter(Boolean)
+            .map((identifier) => String(identifier))
+    )];
+
+    const saveArticlePreview = (article) => {
+        const preview = normalizeArticlePreview(article);
+        articleCacheKeys(preview).forEach((identifier) => {
+            writeSessionValue(`skynation_preview_${identifier}`, preview);
+        });
+    };
+
+    const readArticlePreview = (route) => {
+        const identifiers = [route.id, route.slug].filter(Boolean);
+        for (const identifier of identifiers) {
+            const cached = readSessionValue(`skynation_preview_${identifier}`);
+            if (cached && typeof cached === 'object' && cached.title) {
+                return normalizeArticlePreview(cached, route.slug);
+            }
+        }
+        return null;
+    };
+
+    const saveFullArticle = (article, content) => {
+        if (typeof content !== 'string') return;
+        const entry = {
+            version: 1,
+            article: normalizeArticlePreview(article),
+            content
+        };
+        articleCacheKeys(article).forEach((identifier) => {
+            writeSessionValue(`skynation_article_${identifier}`, entry);
+        });
+    };
+
+    const readFullArticle = (article) => {
+        if (!article) return null;
+        for (const identifier of articleCacheKeys(article)) {
+            const cached = readSessionValue(`skynation_article_${identifier}`);
+            if (cached && cached.version === 1 && cached.article && typeof cached.content === 'string') {
+                return cached;
+            }
+        }
+        return null;
+    };
+
     const articleShareUrl = (article) => {
         return new URL(articleUrl(article), window.location.origin).href;
     };
@@ -565,27 +660,27 @@
         });
     };
 
-    const loadEngagement = async () => {
-        if (!client || !currentArticle) return false;
+    const loadEngagement = async (article = currentArticle) => {
+        if (!client || !article) return false;
         const requestId = ++engagementRequestId;
         updateCommentComposer();
 
         const likesRequest = client
             .from('article_likes')
             .select('article_id', { count: 'exact', head: true })
-            .eq('article_id', currentArticle.id);
+            .eq('article_id', article.id);
         const ownLikeRequest = currentUser
             ? client
                 .from('article_likes')
                 .select('article_id')
-                .eq('article_id', currentArticle.id)
+                .eq('article_id', article.id)
                 .eq('user_id', currentUser.id)
                 .maybeSingle()
             : Promise.resolve({ data: null, error: null });
         const commentsRequest = client
             .from('article_comments')
             .select('article_id,user_id,author_name,body,created_at')
-            .eq('article_id', currentArticle.id)
+            .eq('article_id', article.id)
             .order('created_at', { ascending: true });
 
         const results = await Promise.allSettled([likesRequest, ownLikeRequest, commentsRequest]);
@@ -760,9 +855,13 @@
         $('#facebookShare').href = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
     };
 
-    const loadRelated = async (article) => {
-        const { data, error } = await client.rpc('get_public_article_previews');
-        if (error) throw error;
+    const loadRelated = async (article, cachedPreviews) => {
+        let data = cachedPreviews;
+        if (!Array.isArray(data)) {
+            const result = await client.rpc('get_public_article_previews');
+            if (result.error) throw result.error;
+            data = result.data;
+        }
         if (!Array.isArray(data)) throw new Error(networkErrorMessage);
         const relatedStories = $('#relatedStories');
         relatedStories.replaceChildren();
@@ -853,16 +952,16 @@
         container.append(link);
     };
 
-    const renderArticle = (article, contentText, previewOnly) => {
+    const renderArticleHeader = (article) => {
         $('#storyCategory').textContent = article.category || 'News';
         $('#storyTitle').textContent = article.title || 'Untitled story';
-        $('#storyMeta').textContent = `Published: ${formatDate(article.created_at)} | By: ${normalizeAuthor(article.author)}`;
+        const publishedAt = article.published_at || article.created_at;
+        $('#storyMeta').textContent = `Published: ${formatDate(publishedAt)} | By: ${normalizeAuthor(article.author_name || article.author)}`;
         $('#viewCount').textContent = `Views: ${Number(article.views) || 0}`;
         document.title = `${article.title || 'Article'} | The Sky Nation`;
 
         const imageUrl = article.image_url;
         const figure = $('#storyImage');
-        figure.replaceChildren();
         if (imageUrl) {
             let parsed;
             try {
@@ -871,19 +970,46 @@
                 parsed = null;
             }
             if (parsed && (parsed.protocol === 'https:' || parsed.protocol === 'http:')) {
-                const image = document.createElement('img');
-                image.src = parsed.href;
+                let image = figure.querySelector('#article-image');
+                if (!image || image.src !== parsed.href) {
+                    figure.replaceChildren();
+                    image = document.createElement('img');
+                    image.id = 'article-image';
+                    image.src = parsed.href;
+                    figure.append(image);
+                }
                 image.alt = `Illustrative image for ${article.title || 'news story'}`;
                 image.loading = 'eager';
                 image.decoding = 'async';
                 image.fetchPriority = 'high';
-                figure.append(image);
             } else {
-                figure.append(makeElement('span', 'Image unavailable', 'image-placeholder'));
+                figure.replaceChildren(makeElement('span', 'Image unavailable', 'image-placeholder'));
             }
         } else {
-            figure.append(makeElement('span', 'Image unavailable', 'image-placeholder'));
+            figure.replaceChildren(makeElement('span', 'Image unavailable', 'image-placeholder'));
         }
+    };
+
+    const renderArticleSkeleton = (article) => {
+        renderArticleHeader(article);
+        const content = $('#storyContent');
+        const skeleton = document.createElement('div');
+        skeleton.className = 'article-body-skeleton';
+        skeleton.setAttribute('aria-label', 'Loading article text');
+        skeleton.setAttribute('role', 'status');
+        [100, 94, 88, 52].forEach((width) => {
+            const line = document.createElement('span');
+            line.style.width = `${width}%`;
+            skeleton.append(line);
+        });
+        readerGate.hidden = true;
+        content.replaceChildren(skeleton);
+        story.hidden = false;
+        fullArticleDisplayed = false;
+    };
+
+    const renderArticle = (article, contentText, previewOnly) => {
+        renderArticleHeader(article);
 
         const content = $('#storyContent');
         content.replaceChildren();
@@ -915,7 +1041,9 @@
         }, 3000);
     };
 
-    const showArticlePreview = async () => {
+    const showArticlePreview = async (article = currentArticle) => {
+        currentArticle = article;
+        articlePreview = String(article.preview || article.summary || '');
         renderArticle(currentArticle, articlePreview, true);
         setStatus('', false);
         if (currentArticle.is_premium && !premiumPlanPrompted) {
@@ -923,50 +1051,68 @@
             openPremiumPlanModal();
         }
         startArticleAccessPolling();
-        try {
-            await loadRelated(currentArticle);
-        } catch (error) {
-            relatedSection.hidden = false;
-            $('#relatedStories').replaceChildren(makeElement(
-                'p',
-                normalizeUserMessage(`Related stories could not be loaded: ${errorMessage(error)}`),
-                'data-status'
-            ));
+    };
+
+    const countArticleView = async (article) => {
+        if (articleViewCounted) return;
+        articleViewCounted = true;
+        const { data: updatedViews, error: viewError } = await client.rpc('increment_article_views', {
+            p_article_id: String(article.id)
+        });
+        if (String(currentArticle && currentArticle.id) !== String(article.id)) return;
+        if (viewError) {
+            $('#viewCount').textContent = `Views: ${Number(article.views) || 0}`;
+            setStatus(`Article loaded, but its view counter could not be updated: ${viewError.message}`, true);
+        } else if (updatedViews !== null && updatedViews !== undefined) {
+            $('#viewCount').textContent = `Views: ${updatedViews}`;
         }
     };
 
-    const loadFullArticle = async () => {
+    const loadFullArticle = async (article = currentArticle) => {
         const { data: content, error: contentError } = await client.rpc(
             'get_article_content',
-            { p_article_id: String(currentArticle.id) }
+            { p_article_id: String(article.id) }
         );
         if (contentError) throw contentError;
-        renderArticle(currentArticle, content, false);
+        if (String(currentArticle && currentArticle.id) !== String(article.id)) return;
+        const resolvedArticle = currentArticle || article;
+        renderArticle(resolvedArticle, content, false);
+        if (!resolvedArticle.is_premium) saveFullArticle(resolvedArticle, content);
         setStatus('', false);
         if (articleAccessPoll !== null) {
             window.clearInterval(articleAccessPoll);
             articleAccessPoll = null;
         }
+        countArticleView(resolvedArticle).catch((error) => {
+            setStatus(`Article loaded, but its view counter could not be updated: ${errorMessage(error)}`, true);
+            console.error('Updating the article view counter failed:', error);
+        });
+    };
 
-        if (!articleViewCounted) {
-            articleViewCounted = true;
-            const { data: updatedViews, error: viewError } = await client.rpc('increment_article_views', {
-                p_article_id: String(currentArticle.id)
-            });
-            if (viewError) {
-                $('#viewCount').textContent = `Views: ${Number(currentArticle.views) || 0}`;
-                setStatus(`Article loaded, but its view counter could not be updated: ${viewError.message}`, true);
-            } else if (updatedViews !== null && updatedViews !== undefined) {
-                $('#viewCount').textContent = `Views: ${updatedViews}`;
+    const loadPremiumArticle = async (article = currentArticle) => {
+        const { data: canRead, error } = await client.rpc('can_read_all_articles');
+        if (error) throw error;
+        if (String(currentArticle && currentArticle.id) !== String(article.id)) return;
+        if (canRead === true) {
+            const cachedArticle = readFullArticle(article);
+            if (cachedArticle) {
+                const resolvedArticle = currentArticle || article;
+                renderArticle(resolvedArticle, cachedArticle.content, false);
+                setStatus('', false);
+                if (articleAccessPoll !== null) {
+                    window.clearInterval(articleAccessPoll);
+                    articleAccessPoll = null;
+                }
+                countArticleView(resolvedArticle).catch((countError) => {
+                    setStatus(`Article loaded, but its view counter could not be updated: ${errorMessage(countError)}`, true);
+                    console.error('Updating the article view counter failed:', countError);
+                });
+                return;
             }
+            await loadFullArticle(article);
+            return;
         }
-
-        try {
-            await loadRelated(currentArticle);
-        } catch (error) {
-            relatedSection.hidden = false;
-            $('#relatedStories').replaceChildren(makeElement('p', normalizeUserMessage(`Related stories could not be loaded: ${errorMessage(error)}`), 'data-status'));
-        }
+        await showArticlePreview(article);
     };
 
     const refreshArticleAccess = async () => {
@@ -1001,11 +1147,10 @@
         }
     };
 
-    const loadArticle = async () => {
-        if (!client) throw new Error(networkErrorMessage);
+    const getArticleRoute = () => {
         const params = new URLSearchParams(window.location.search);
         const id = params.get('id');
-        const pathMatch = window.location.pathname.match(/^\/article\/([^/]+)\/?$/);
+        const pathMatch = window.location.pathname.match(/\/article\/([^/]+)\/?$/);
         let slug = params.get('slug');
         if (!slug && pathMatch) {
             try {
@@ -1015,8 +1160,11 @@
             }
         }
         if (slug) slug = slug.toLowerCase();
-        if (!id && !slug) throw new Error('No article ID or headline slug was provided in the link.');
+        return { id, slug };
+    };
 
+    const fetchArticlePreview = async (route, cachedArticle, preloadedPreviews) => {
+        const id = route.id || (cachedArticle && cachedArticle.id);
         let previews = null;
         if (id) {
             const { data, error } = await client.rpc(
@@ -1026,14 +1174,18 @@
             if (error) throw error;
             previews = data;
         }
-        if ((!Array.isArray(previews) || !previews.length) && slug) {
-            const { data, error } = await client.rpc('get_public_article_previews');
-            if (error) throw error;
+        if ((!Array.isArray(previews) || !previews.length) && route.slug) {
+            let data = preloadedPreviews;
+            if (!Array.isArray(data)) {
+                const result = await client.rpc('get_public_article_previews');
+                if (result.error) throw result.error;
+                data = result.data;
+            }
             if (!Array.isArray(data)) throw new Error(networkErrorMessage);
-            const visibleArticle = data.find((item) => articleSlug(item) === slug) || null;
+            const visibleArticle = data.find((item) => articleSlug(item) === route.slug) || null;
             if (visibleArticle) previews = [visibleArticle];
         }
-        if ((!Array.isArray(previews) || !previews.length) && slug) {
+        if ((!Array.isArray(previews) || !previews.length) && route.slug) {
             let offset = 0;
             const pageSize = 500;
             let matchingArticle = null;
@@ -1045,7 +1197,7 @@
                     .range(offset, offset + pageSize - 1);
                 if (error) throw error;
                 if (!Array.isArray(data)) throw new Error(networkErrorMessage);
-                matchingArticle = data.find((article) => articleSlug(article) === slug) || null;
+                matchingArticle = data.find((article) => articleSlug(article) === route.slug) || null;
                 if (matchingArticle || data.length < pageSize) break;
                 offset += pageSize;
             }
@@ -1062,48 +1214,145 @@
         if (!Array.isArray(previews) || !previews.length) {
             throw new Error('This article could not be found or is no longer available.');
         }
-        currentArticle = previews[0];
+        return normalizeArticlePreview(previews[0], route.slug);
+    };
+
+    const prepareArticle = (article, showSkeleton = false) => {
+        currentArticle = normalizeArticlePreview(article);
         window.history.replaceState(null, '', articleUrl(currentArticle));
         const canonicalLink = document.querySelector('link[rel="canonical"]');
         if (canonicalLink) canonicalLink.href = new URL(articleUrl(currentArticle), window.location.origin).href;
         configureArticleSignInLinks();
-        articlePreview = String(currentArticle.preview || '');
+        articlePreview = String(currentArticle.preview || currentArticle.summary || '');
         $('#commentsSection').hidden = false;
         configureShareLinks();
-        await loadEngagement();
-        if (!currentArticle.is_premium) {
-            await loadFullArticle();
-            return;
+        saveArticlePreview(currentArticle);
+        if (showSkeleton) renderArticleSkeleton(currentArticle);
+        else if (!story.hidden) renderArticleHeader(currentArticle);
+        setStatus('', false);
+    };
+
+    const showRelatedError = (error) => {
+        relatedSection.hidden = false;
+        $('#relatedStories').replaceChildren(makeElement(
+            'p',
+            normalizeUserMessage(`Related stories could not be loaded: ${errorMessage(error)}`),
+            'data-status'
+        ));
+    };
+
+    const loadArticleTasks = async (article, relatedRequest = loadRelated(article)) => {
+        const bodyRequest = article.is_premium
+            ? loadPremiumArticle(article)
+            : loadFullArticle(article);
+        const results = await Promise.allSettled([
+            bodyRequest,
+            relatedRequest,
+            loadEngagement(article)
+        ]);
+        if (results[0].status === 'rejected') {
+            const error = results[0].reason;
+            if (article.is_premium && error && error.code === '42501') {
+                await showArticlePreview(currentArticle || article);
+            } else if (!fullArticleDisplayed) {
+                setStatus(errorMessage(error), true);
+                console.error('Loading the article body failed:', error);
+            } else {
+                console.warn('Article revalidation failed; keeping cached content visible:', error);
+            }
         }
-        const { data: canRead, error: accessError } = await client.rpc('can_read_all_articles');
-        if (accessError) throw accessError;
-        if (canRead === true) {
-            try {
-                await loadFullArticle();
-            } catch (error) {
-                if (error && error.code === '42501') {
-                    await showArticlePreview();
-                    return;
+        if (results[1].status === 'rejected') {
+            showRelatedError(results[1].reason);
+            console.error('Loading related stories failed:', results[1].reason);
+        }
+    };
+
+    const loadArticle = async () => {
+        await requireClient();
+        const route = getArticleRoute();
+        if (!route.id && !route.slug) throw new Error('No article ID or headline slug was provided in the link.');
+
+        if (currentArticle) {
+            const cachedArticle = currentArticle;
+            const previewRequest = fetchArticlePreview(route, cachedArticle).then((article) => {
+                prepareArticle(article);
+                return article;
+            });
+            const bodyRequest = cachedArticle.is_premium
+                ? loadPremiumArticle(cachedArticle)
+                : loadFullArticle(cachedArticle);
+            const results = await Promise.allSettled([
+                previewRequest,
+                loadRelated(cachedArticle),
+                loadEngagement(cachedArticle),
+                bodyRequest
+            ]);
+            if (results[0].status === 'rejected') {
+                console.warn('Revalidating the cached article preview failed:', results[0].reason);
+            }
+            const refreshedArticle = results[0].status === 'fulfilled'
+                ? results[0].value
+                : cachedArticle;
+            if (results[0].status === 'fulfilled') {
+                const articleChanged = String(refreshedArticle.id) !== String(cachedArticle.id);
+                const premiumStateChanged = refreshedArticle.is_premium !== cachedArticle.is_premium;
+                if (articleChanged || premiumStateChanged) await loadArticleTasks(refreshedArticle);
+            }
+            if (results[1].status === 'rejected') showRelatedError(results[1].reason);
+            if (results[3].status === 'rejected') {
+                const error = results[3].reason;
+                if (refreshedArticle.is_premium && error && error.code === '42501') {
+                    await showArticlePreview(refreshedArticle);
+                } else if (!fullArticleDisplayed) {
+                    setStatus(errorMessage(error), true);
+                    console.error('Revalidating cached article content failed:', error);
+                } else {
+                    console.warn('Cached article content remains visible after a failed refresh:', error);
                 }
-                throw error;
             }
             return;
         }
-        await showArticlePreview();
+
+        const relatedDataRequest = client.rpc('get_public_article_previews').then((result) => {
+            if (result.error) throw result.error;
+            if (!Array.isArray(result.data)) throw new Error(networkErrorMessage);
+            return result.data;
+        });
+        const articleRequest = route.id
+            ? fetchArticlePreview(route, null)
+            : relatedDataRequest.then((previews) => fetchArticlePreview(route, null, previews));
+        const [articleResult, relatedResult] = await Promise.allSettled([articleRequest, relatedDataRequest]);
+        if (articleResult.status === 'rejected') throw articleResult.reason;
+        const article = articleResult.value;
+        prepareArticle(article, true);
+        const relatedRequest = relatedResult.status === 'fulfilled'
+            ? loadRelated(article, relatedResult.value)
+            : Promise.reject(relatedResult.reason);
+        await loadArticleTasks(article, relatedRequest);
     };
 
     $('#year').textContent = String(new Date().getFullYear());
     setupPolicyModals();
-    if (!client) {
-        setStatus(networkErrorMessage, true);
-    } else {
-        $('#likeButton').addEventListener('click', toggleLike);
-        $('#commentButton').addEventListener('click', () => {
-            $('#commentsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-        $('#commentForm').addEventListener('submit', postComment);
-        $('#shareButton').addEventListener('click', shareArticle);
+    const initialRoute = getArticleRoute();
+    const cachedPreview = readArticlePreview(initialRoute);
+    if (cachedPreview) {
+        const cachedFullArticle = readFullArticle(cachedPreview);
+        prepareArticle(cachedPreview, !cachedFullArticle || cachedPreview.is_premium);
+        if (cachedFullArticle && !cachedPreview.is_premium) {
+            renderArticle(currentArticle, cachedFullArticle.content, false);
+            setStatus('', false);
+        }
+    }
 
+    updateCommentComposer();
+    $('#likeButton').addEventListener('click', toggleLike);
+    $('#commentButton').addEventListener('click', () => {
+        $('#commentsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    $('#commentForm').addEventListener('submit', postComment);
+    $('#shareButton').addEventListener('click', shareArticle);
+
+    requireClient().then(() => {
         client.auth.getUser().then(({ data, error }) => {
             if (error) throw error;
             currentUser = data.user || null;
@@ -1124,13 +1373,17 @@
             if (!document.hidden) refreshAccountStatus();
         });
         loadArticle().catch((error) => {
-            setStatus(errorMessage(error), true);
+            if (!currentArticle || !fullArticleDisplayed) setStatus(errorMessage(error), true);
             console.error('Loading article failed:', error);
         });
-    }
+    }).catch((error) => {
+        if (!currentArticle || !fullArticleDisplayed) setStatus(errorMessage(error), true);
+        console.error('Initializing the article page failed:', error);
+    });
 })().catch(() => {
     const status = document.querySelector('#articleStatus');
-    if (status) {
+    const story = document.querySelector('#story');
+    if (status && (!story || story.hidden)) {
         status.textContent = 'Network error, please refresh.';
         status.hidden = false;
         status.dataset.state = 'error';
