@@ -388,7 +388,7 @@
         card.className = 'subscription-choice-card';
         card.append(makeElement(
             'h2',
-            premium ? 'Choose Your Subscription Plan' : 'Support The Sky Nation'
+            'Choose Your Subscription Plan'
         ));
         card.append(makeElement(
             'p',
@@ -461,14 +461,6 @@
             methodPanels.push(panel);
             card.append(panel);
         });
-        const donation = document.createElement('section');
-        donation.className = 'subscription-donation';
-        donation.append(makeElement('h3', 'Support / Donation'));
-        donation.append(makeElement('p', 'Make a one-time contribution to support independent journalism.'));
-        const donationLink = makeElement('a', 'Donate — $25.00 USD / Ksh 1,500');
-        donationLink.href = '/?subscribe=1&donate=1';
-        donation.append(donationLink);
-        card.insertBefore(donation, methodPanels[0]);
         card.insertBefore(methodTabs, methodPanels[0]);
         return card;
     };

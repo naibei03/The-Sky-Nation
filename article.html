@@ -286,8 +286,6 @@
         .subscription-payment-tab { flex: 1; padding: 0.65rem; border: 1px solid var(--border); border-radius: 0.5rem; background: #fff; color: var(--navy); font: inherit; font-weight: 700; cursor: pointer; }
         .subscription-payment-tab[aria-selected="true"] { border-color: var(--navy); background: #eff6ff; }
         .subscription-payment-panel[hidden] { display: none; }
-        .subscription-donation { margin: 1rem 0; padding: 0.8rem; border: 1px solid var(--border); border-radius: 0.5rem; }
-        .subscription-donation a { display: inline-block; margin-top: 0.4rem; font-weight: 700; }
         .article-video { width: 100%; margin: 0 0 1.25rem; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; background: #0f172a; }
         .article-video video, .article-video iframe { display: block; width: 100%; height: 100%; border: 0; border-radius: inherit; }
         .article-video-link { display: inline-block; margin-bottom: 1rem; }
@@ -531,11 +529,11 @@
             </section>
         </div>
     </main>
-    <div class="policy-modal" id="premiumPlanModal" role="dialog" aria-modal="true" aria-label="Subscription and donation options" hidden>
+    <div class="policy-modal" id="premiumPlanModal" role="dialog" aria-modal="true" aria-label="Subscription plan options" hidden>
         <div class="policy-content">
             <button class="policy-close" id="closePremiumPlanModal" type="button" aria-label="Close subscription choices">&times;</button>
             <div id="premiumPlanModalContent"></div>
-            <p>Confirm your M-Pesa or complete PayPal checkout. PayPal subscriptions are activated after payment verification. Sign in or create an account to continue.</p>
+            <p>Choose M-Pesa for Kenyan Shillings or PayPal for international USD checkout. PayPal sends the selected plan to PayPal; automatic access activation requires payment verification.</p>
         </div>
     </div>
     <footer>

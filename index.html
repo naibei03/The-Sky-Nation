@@ -379,10 +379,6 @@
         .payment-tab { flex: 1; padding: 0.75rem; border: 1px solid var(--border-soft); border-radius: 0.5rem; background: #fff; color: var(--dark-gray); font: inherit; font-weight: 700; cursor: pointer; }
         .payment-tab[aria-selected="true"] { border-color: var(--primary-blue); background: #eff6ff; color: var(--primary-blue); }
         .payment-panel[hidden] { display: none !important; }
-        .support-donation { margin: 0.75rem 0 1rem; padding: 0.9rem; border: 1px solid var(--border-soft); border-radius: 0.5rem; background: #f8fafc; }
-        .support-donation h3 { margin-bottom: 0.25rem; }
-        .support-donation p { margin-bottom: 0.6rem; }
-        .support-donation button { width: 100%; }
 
         /* ================= NAV ================= */
         .main-nav {
@@ -1385,61 +1381,69 @@
         <div class="modal-content">
             <button class="close-btn">&times;</button>
             <h2 class="form-title">Subscribe to The Sky Nation</h2>
-            <form id="subscribeForm">
-                <div class="form-grid">
+            <div class="payment-tabs" role="tablist" aria-label="Choose a payment method">
+                <button class="payment-tab" id="mpesaPaymentTab" type="button" role="tab" aria-selected="true" aria-controls="mpesaPaymentPanel" data-payment-method="mpesa">M-Pesa (KES — Kenya)</button>
+                <button class="payment-tab" id="paypalPaymentTab" type="button" role="tab" aria-selected="false" aria-controls="paypalPaymentPanel" data-payment-method="paypal" tabindex="-1">PayPal (USD — USA &amp; International)</button>
+            </div>
+            <section class="payment-panel" id="mpesaPaymentPanel" role="tabpanel" aria-labelledby="mpesaPaymentTab">
+                <form id="mpesaSubscribeForm">
                     <div class="form-group">
-                        <label for="subscribeFirstName">First Name (as on ID)</label>
-                        <input type="text" id="subscribeFirstName" autocomplete="given-name" maxlength="80" required>
+                        <label for="mpesaPlan">Subscription Plan</label>
+                        <select id="mpesaPlan" required>
+                            <option value="">Select a plan</option>
+                            <option value="daily">1 Day — Ksh 19</option>
+                            <option value="weekly">Weekly — Ksh 99</option>
+                            <option value="monthly">Monthly — Ksh 199</option>
+                            <option value="quarterly">3 Months — Ksh 399</option>
+                            <option value="yearly">Yearly — Ksh 599</option>
+                            <option value="premium">Premium Articles — Ksh 999</option>
+                        </select>
                     </div>
                     <div class="form-group">
-                        <label for="subscribeOtherNames">Other Names (as on ID)</label>
-                        <input type="text" id="subscribeOtherNames" autocomplete="additional-name" maxlength="120" required>
+                        <label for="mpesaPhone">M-Pesa Phone Number</label>
+                        <input type="tel" id="mpesaPhone" autocomplete="tel" inputmode="tel" placeholder="07XXXXXXXX or 2547XXXXXXXX" maxlength="20" aria-describedby="mpesaPhoneHelp" required>
+                        <small id="mpesaPhoneHelp">Confirm your M-Pesa</small>
                     </div>
-                    <div class="form-group full-width">
-                        <label for="subscribeEmail">Verified Email Address</label>
-                        <input type="email" id="subscribeEmail" autocomplete="email" maxlength="254" required>
+                    <p class="data-status" id="mpesaSubscriptionMessage" role="status" aria-live="polite"></p>
+                    <div class="form-footer">
+                        Already have an account? <a href="#" id="switchToLogin">Log in</a>
                     </div>
-                </div>
-                <input type="hidden" id="subscribeName">
-                <div class="form-group">
-                    <label for="subscribePlan">Subscription Plan</label>
-                    <select id="subscribePlan" required>
-                        <option value="">Select a plan</option>
-                        <option value="daily" data-mpesa-label="1 Day — Ksh 19 (1 day access)" data-paypal-label="1 Day — $0.50 USD (1 day access)">1 Day — Ksh 19 (1 day access)</option>
-                        <option value="weekly" data-mpesa-label="Weekly — Ksh 99 (7 days access)" data-paypal-label="Weekly — $1.50 USD (7 days access)">Weekly — Ksh 99 (7 days access)</option>
-                        <option value="monthly" data-mpesa-label="Monthly — Ksh 199 (30 days access)" data-paypal-label="Monthly — $4.50 USD (30 days access)">Monthly — Ksh 199 (30 days access)</option>
-                        <option value="quarterly" data-mpesa-label="3 Months — Ksh 399 (90 days access)" data-paypal-label="3 Months — $7.50 USD (90 days access)">3 Months — Ksh 399 (90 days access)</option>
-                        <option value="yearly" data-mpesa-label="Yearly — Ksh 599 (365 days access)" data-paypal-label="Yearly — $10.50 USD (365 days access)">Yearly — Ksh 599 (365 days access)</option>
-                        <option value="premium" data-mpesa-label="Premium Articles — Ksh 999 (365 days full access including exclusive premium stories)" data-paypal-label="Premium Articles — $20.00 USD (365 days full access including exclusive premium stories)">Premium Articles — Ksh 999 (365 days full access including exclusive premium stories)</option>
-                    </select>
-                </div>
-                <section class="support-donation" aria-labelledby="supportDonationTitle">
-                    <h3 id="supportDonationTitle">Support / Donation</h3>
-                    <p>Make a one-time contribution to support independent journalism.</p>
-                    <button type="button" class="secondary" id="paypalDonationButton">Donate — $25.00 USD / Ksh 1,500</button>
-                </section>
-                <div class="payment-tabs" role="tablist" aria-label="Choose a payment method">
-                    <button class="payment-tab" id="mpesaPaymentTab" type="button" role="tab" aria-selected="true" aria-controls="mpesaPaymentPanel" data-payment-method="mpesa">M-Pesa (KES — Kenya)</button>
-                    <button class="payment-tab" id="paypalPaymentTab" type="button" role="tab" aria-selected="false" aria-controls="paypalPaymentPanel" data-payment-method="paypal" tabindex="-1">PayPal (USD — USA &amp; International)</button>
-                </div>
-                <section class="payment-panel" id="mpesaPaymentPanel" role="tabpanel" aria-labelledby="mpesaPaymentTab">
-                    <div class="form-group" id="subscribePhoneGroup">
-                        <label for="subscribePhone">M-Pesa Phone Number</label>
-                        <input type="tel" id="subscribePhone" autocomplete="tel" inputmode="tel" placeholder="07XX XXX XXX or +254 7XX XXX XXX" maxlength="20" aria-describedby="subscribePhoneHelp">
-                        <small id="subscribePhoneHelp">Confirm your M-Pesa</small>
+                    <button type="submit" class="form-submit" id="mpesaPayButton">Pay with M-Pesa</button>
+                </form>
+            </section>
+            <section class="payment-panel" id="paypalPaymentPanel" role="tabpanel" aria-labelledby="paypalPaymentTab" hidden>
+                <form id="paypalSubscribeForm">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="paypalFirstName">First Name (as on ID)</label>
+                            <input type="text" id="paypalFirstName" autocomplete="given-name" maxlength="80" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="paypalOtherNames">Other Names (as on ID)</label>
+                            <input type="text" id="paypalOtherNames" autocomplete="additional-name" maxlength="120" required>
+                        </div>
+                        <div class="form-group full-width">
+                            <label for="paypalEmail">Email Address</label>
+                            <input type="email" id="paypalEmail" autocomplete="email" maxlength="254" required>
+                        </div>
                     </div>
-                    <p class="checkout-placeholder" id="subscriptionCheckoutNote">Confirm your M-Pesa</p>
-                    <button type="submit" class="form-submit" id="mpesaPayButton" data-payment-method="mpesa">Pay with M-Pesa</button>
-                </section>
-                <section class="payment-panel" id="paypalPaymentPanel" role="tabpanel" aria-labelledby="paypalPaymentTab" hidden>
-                    <p class="checkout-placeholder">PayPal checkout uses the fixed USD price shown for your selected plan. Access is activated after payment verification.</p>
-                    <button type="submit" class="form-submit" id="paypalPayButton" data-payment-method="paypal">Pay with PayPal</button>
-                </section>
-                <p class="data-status" id="subscriptionMessage" role="status" aria-live="polite"></p>
-                <div class="form-footer">
-                    Already have an account? <a href="#" id="switchToLogin">Log in</a>
-                </div>
-            </form>
+                    <div class="form-group">
+                        <label for="paypalPlan">Subscription Plan</label>
+                        <select id="paypalPlan" required>
+                            <option value="">Select a plan</option>
+                            <option value="daily">1 Day — $0.50 USD</option>
+                            <option value="weekly">Weekly — $1.50 USD</option>
+                            <option value="monthly">Monthly — $4.50 USD</option>
+                            <option value="quarterly">3 Months — $7.50 USD</option>
+                            <option value="yearly">Yearly — $10.50 USD</option>
+                            <option value="premium">Premium Articles — $20.00 USD</option>
+                        </select>
+                    </div>
+                    <p class="data-status" id="paypalCheckoutMessage" role="status" aria-live="polite"></p>
+                    <button type="submit" class="form-submit" id="paypalPayButton">Pay with PayPal</button>
+                </form>
+            </section>
+            <p class="data-status" id="subscriptionMessage" role="status" aria-live="polite"></p>
         </div>
     </div>
 

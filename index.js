@@ -128,20 +128,20 @@
     const mpesaPaymentFunction = ['hyper', 'api'].join('-');
     let activePaymentMethod = 'mpesa';
 
-    const submitPayPalCheckout = ({ amount, itemName, custom, targetWindow }) => {
+    const submitPayPalCheckout = ({ amount, itemName, email }) => {
         const form = document.createElement('form');
         form.method = 'post';
         form.action = 'https://www.paypal.com/cgi-bin/webscr';
-        form.target = targetWindow ? targetWindow.name : '_blank';
+        form.target = '_blank';
         const fields = {
             cmd: '_xclick',
             business: paypalRecipientEmail,
             item_name: itemName,
             amount,
             currency_code: 'USD',
-            custom: custom || '',
+            email,
             no_shipping: '1',
-            return: 'https://skynation.co.ke/?paypal=return',
+            return: 'https://skynation.co.ke/?paypal=success',
             cancel_return: 'https://skynation.co.ke/?paypal=cancel'
         };
         Object.entries(fields).forEach(([name, value]) => {
@@ -153,7 +153,7 @@
         });
         document.body.append(form);
         form.submit();
-        form.remove();
+        window.setTimeout(() => form.remove(), 1000);
     };
 
     const showInlineMessage = (element, message, isError) => {
@@ -285,7 +285,6 @@
                 return true;
             }
 
-            setSubscriptionIdentity(user);
             if (promptedSubscriptionUserId !== user.id) {
                 promptedSubscriptionUserId = user.id;
                 pendingSubscribe = false;
@@ -687,10 +686,6 @@
         $('#signupConfirmation').hidden = true;
         $('#loginForm').hidden = false;
         $('#resendConfirmationMessage').textContent = '';
-        if (isSignup) {
-            if (!firstName.value.trim() && $('#subscribeFirstName').value.trim()) firstName.value = $('#subscribeFirstName').value.trim();
-            if (!otherNames.value.trim() && $('#subscribeOtherNames').value.trim()) otherNames.value = $('#subscribeOtherNames').value.trim();
-        }
         const accountSwitch = $('#switchToSubscribe');
         if (accountSwitch) {
             accountSwitch.textContent = mode === 'signup'
@@ -700,34 +695,6 @@
         if (title) title.textContent = isSignup ? 'Create a Reader Account' : 'Login to Your Account';
         if (submit) submit.textContent = isSignup ? 'Create Account' : 'Login';
         showInlineMessage(loginMessage, '', false);
-    };
-
-    const setSubscriptionIdentity = (user) => {
-        const firstNameInput = $('#subscribeFirstName');
-        const otherNamesInput = $('#subscribeOtherNames');
-        const emailInput = $('#subscribeEmail');
-        firstNameInput.readOnly = false;
-        otherNamesInput.readOnly = false;
-        emailInput.readOnly = false;
-        if (!user) {
-            firstNameInput.value = '';
-            otherNamesInput.value = '';
-            emailInput.value = '';
-            return;
-        }
-
-        const legalName = String(user.user_metadata && user.user_metadata.full_name || '').trim();
-        if (legalName) {
-            const nameParts = legalName.split(/\s+/);
-            firstNameInput.value = nameParts.shift() || '';
-            otherNamesInput.value = nameParts.join(' ');
-            firstNameInput.readOnly = true;
-            otherNamesInput.readOnly = true;
-        }
-        if (user.email) {
-            emailInput.value = user.email;
-            emailInput.readOnly = true;
-        }
     };
 
     const requireClient = () => {
@@ -865,7 +832,6 @@
 
         $('#subscribeBtn').addEventListener('click', (event) => {
             event.preventDefault();
-            setSubscriptionIdentity(activeUser);
             closeAllModals();
             openModal(modals.subscribe);
         });
@@ -955,7 +921,6 @@
                 }
                 activeUser = result.data.user;
                 setLoginButton(activeUser);
-                setSubscriptionIdentity(activeUser);
                 showInlineMessage(loginMessage, '', false);
                 $('#loginForm').reset();
                 $('#signupConfirmation').hidden = true;
@@ -972,16 +937,6 @@
                     openModal(modals.postTopic);
                 } else if (pendingSubscribe && activeUser) {
                     pendingSubscribe = false;
-                    const fullName = activeUser.user_metadata && activeUser.user_metadata.full_name
-                        ? String(activeUser.user_metadata.full_name).trim()
-                        : '';
-                    if (fullName) {
-                        const nameParts = fullName.split(/\s+/);
-                        $('#subscribeFirstName').value = nameParts.shift() || '';
-                        $('#subscribeOtherNames').value = nameParts.join(' ');
-                        $('#subscribeName').value = fullName;
-                    }
-                    if (!$('#subscribeEmail').value.trim()) $('#subscribeEmail').value = activeUser.email || '';
                     openModal(modals.subscribe);
                 } else if (pendingStory && activeUser) {
                     await openStorySubmission(activeUser);
@@ -1088,90 +1043,62 @@
             }
         });
 
-        $('#subscribeForm').addEventListener('submit', async function (event) {
-            event.preventDefault();
-            if (!this.reportValidity()) return;
-            const submitter = event.submitter;
-            const paymentMethod = submitter && submitter.dataset.paymentMethod
-                ? submitter.dataset.paymentMethod
-                : activePaymentMethod;
-            const paypalWindow = paymentMethod === 'paypal'
-                ? window.open('about:blank', 'sky-nation-paypal-checkout')
-                : null;
-            if (paymentMethod === 'paypal' && !paypalWindow) {
-                showInlineMessage(subscriptionMessage, 'Allow pop-ups to continue to PayPal checkout.', true);
-                return;
-            }
-            const submitButton = submitter || (paymentMethod === 'paypal' ? $('#paypalPayButton') : $('#mpesaPayButton'));
-            const originalButtonText = submitButton.textContent;
-            submitButton.disabled = true;
-            submitButton.textContent = 'Processing…';
-            const planId = $('#subscribePlan').value;
-            const plan = subscriptionPlans[planId];
-            if (!plan) {
-                if (paypalWindow && !paypalWindow.closed) paypalWindow.close();
-                showInlineMessage(subscriptionMessage, 'Choose a valid subscription plan.', true);
-                submitButton.disabled = false;
-                submitButton.textContent = originalButtonText;
-                return;
-            }
-            try {
-                const user = await getCurrentUser();
-                if (!user) {
-                    if (paypalWindow && !paypalWindow.closed) paypalWindow.close();
-                    pendingSubscribe = true;
-                    closeAllModals();
-                    setAuthMode('signup');
-                    if (!$('#loginEmail').value.trim()) {
-                        $('#loginEmail').value = $('#subscribeEmail').value.trim();
+        const mpesaForm = $('#mpesaSubscribeForm');
+        if (mpesaForm) {
+            mpesaForm.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const message = form.querySelector('#mpesaSubscriptionMessage');
+                const submitButton = form.querySelector('#mpesaPayButton');
+                if (!form.reportValidity()) return;
+                const planId = form.querySelector('#mpesaPlan')?.value || '';
+                const phoneInput = form.querySelector('#mpesaPhone');
+                const plan = subscriptionPlans[planId];
+                if (!plan || !phoneInput || !submitButton) {
+                    showInlineMessage(message, 'Choose a valid M-Pesa plan and enter your phone number.', true);
+                    return;
+                }
+                const normalizedPhone = normalizeKenyanMobile(phoneInput?.value || '');
+                if (!normalizedPhone) {
+                    showInlineMessage(message, 'Enter a valid Kenyan mobile number, such as 0712345678, 0112345678, or 254712345678.', true);
+                    phoneInput.focus();
+                    return;
+                }
+
+                const originalButtonText = submitButton.textContent;
+                submitButton.disabled = true;
+                submitButton.textContent = 'Processing…';
+                try {
+                    requireClient();
+                    const user = await getCurrentUser();
+                    if (!user) {
+                        pendingSubscribe = true;
+                        closeAllModals();
+                        setAuthMode('signup');
+                        showInlineMessage(loginMessage, 'Create an account or sign in before requesting an M-Pesa subscription.', false);
+                        openModal(modals.login);
+                        return;
                     }
-                    showInlineMessage(loginMessage, 'Create an account or sign in before requesting a subscription.', false);
-                    openModal(modals.login);
-                    return;
-                }
-                activeUser = user;
-                setLoginButton(user);
-                updateAccountStatusBadge(user);
-                if (await hasActiveSubscription(user.id)) {
-                    if (paypalWindow && !paypalWindow.closed) paypalWindow.close();
-                    showInlineMessage(subscriptionMessage, 'Your account already has an active subscription.', false);
-                    return;
-                }
-                setSubscriptionIdentity(user);
-                const firstName = $('#subscribeFirstName').value.trim();
-                const otherNames = $('#subscribeOtherNames').value.trim();
-                if (!firstName || !otherNames) {
-                    if (paypalWindow && !paypalWindow.closed) paypalWindow.close();
-                    showInlineMessage(subscriptionMessage, 'Enter both your first name and other names as they appear on your ID.', true);
-                    (!firstName ? $('#subscribeFirstName') : $('#subscribeOtherNames')).focus();
-                    return;
-                }
-                const fullName = `${firstName} ${otherNames}`.trim();
-                $('#subscribeName').value = fullName;
-                const email = String(user.email || '').trim().toLowerCase();
-                if (!email) throw new Error('Your account does not have a verified email address. Sign in with an email-confirmed account before subscribing.');
-                if (paymentMethod === 'paypal') {
-                    submitPayPalCheckout({
-                        amount: plan.usdAmount,
-                        itemName: `${plan.label} subscription`,
-                        custom: `${user.id}:${planId}`,
-                        targetWindow: paypalWindow
-                    });
-                    return;
-                }
-                const normalizedPhone = normalizeKenyanMobile($('#subscribePhone').value);
-                if (paymentMethod === 'mpesa' && !normalizedPhone) {
-                    showInlineMessage(subscriptionMessage, 'Enter a valid Kenyan mobile number, such as 0712345678, 0112345678, or +254712345678.', true);
-                    $('#subscribePhone').focus();
-                    return;
-                }
-                const phone = normalizedPhone;
-                if (paymentMethod === 'mpesa') {
+                    activeUser = user;
+                    setLoginButton(user);
+                    updateAccountStatusBadge(user);
+                    if (await hasActiveSubscription(user.id)) {
+                        showInlineMessage(message, 'Your account already has an active subscription.', false);
+                        return;
+                    }
+                    const fullName = String(
+                        user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)
+                        || accountDisplayName(user)
+                    ).trim();
+                    const email = String(user.email || '').trim().toLowerCase();
+                    if (!email) {
+                        throw new Error('Your account does not have a verified email address. Sign in with an email-confirmed account before subscribing.');
+                    }
                     const { data: payment, error: paymentError } = await client.functions.invoke(mpesaPaymentFunction, {
                         body: {
                             full_name: fullName,
                             email,
-                            phone: phone.replace(/^\+/, ''),
+                            phone: normalizedPhone.replace(/^\+/, ''),
                             plan: planId,
                             amount_kes: plan.amount
                         }
@@ -1189,7 +1116,7 @@
                     }
 
                     showInlineMessage(
-                        subscriptionMessage,
+                        message,
                         payment.reused
                             ? 'A payment is already awaiting confirmation. Check your phone; do not pay twice.'
                             : 'Confirm your M-Pesa',
@@ -1227,26 +1154,60 @@
                             return;
                         }
                         if (verification.status === 'failed' || verification.status === 'abandoned') {
-                            showInlineMessage(subscriptionMessage, 'The payment was not completed. You can try again.', true);
+                            showInlineMessage(message, 'The payment was not completed. You can try again.', true);
                             return;
                         }
                     }
                     showInlineMessage(
-                        subscriptionMessage,
+                        message,
                         'Payment confirmation is still pending. Keep this page open and try verifying again shortly.',
                         true
                     );
+                } catch (error) {
+                    showInlineMessage(message, `M-Pesa subscription request failed: ${errorMessage(error)}`, true);
+                } finally {
+                    submitButton.disabled = false;
+                    submitButton.textContent = originalButtonText;
+                }
+            });
+        }
+
+        const paypalForm = $('#paypalSubscribeForm');
+        if (paypalForm) {
+            paypalForm.addEventListener('submit', (event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const message = form.querySelector('#paypalCheckoutMessage');
+                const submitButton = form.querySelector('#paypalPayButton');
+                if (!form.reportValidity()) return;
+                const firstName = form.querySelector('#paypalFirstName')?.value?.trim() || '';
+                const otherNames = form.querySelector('#paypalOtherNames')?.value?.trim() || '';
+                const email = form.querySelector('#paypalEmail')?.value?.trim().toLowerCase() || '';
+                const planId = form.querySelector('#paypalPlan')?.value || '';
+                const plan = subscriptionPlans[planId];
+                if (!firstName || !otherNames || !email || !plan || !submitButton) {
+                    showInlineMessage(message, 'Enter your name and email, then choose a valid USD plan.', true);
                     return;
                 }
-
-            } catch (error) {
-                if (paypalWindow && !paypalWindow.closed) paypalWindow.close();
-                showInlineMessage(subscriptionMessage, `Subscription request failed: ${errorMessage(error)}`, true);
-            } finally {
-                submitButton.disabled = false;
-                submitButton.textContent = originalButtonText;
-            }
-        });
+                const fullName = `${firstName} ${otherNames}`;
+                const originalButtonText = submitButton.textContent;
+                submitButton.disabled = true;
+                submitButton.textContent = 'Redirecting…';
+                try {
+                    submitPayPalCheckout({
+                        amount: plan.usdAmount,
+                        itemName: `${plan.label} subscription — ${fullName}`,
+                        email
+                    });
+                    showInlineMessage(message, 'Continue your payment in the PayPal checkout tab.', false);
+                } catch (error) {
+                    showInlineMessage(message, `PayPal checkout could not be started: ${errorMessage(error)}`, true);
+                } finally {
+                    submitButton.disabled = false;
+                    submitButton.textContent = originalButtonText;
+                }
+            });
+        }
 
         const updatePaymentUI = (method = activePaymentMethod) => {
             activePaymentMethod = method;
@@ -1258,14 +1219,6 @@
             });
             $('#mpesaPaymentPanel').hidden = !isMpesa;
             $('#paypalPaymentPanel').hidden = isMpesa;
-            const phoneInput = $('#subscribePhone');
-            $('#subscribePhoneGroup').hidden = !isMpesa;
-            phoneInput.required = isMpesa;
-            Array.from($('#subscribePlan').options).forEach((option) => {
-                const priceLabel = isMpesa ? option.dataset.mpesaLabel : option.dataset.paypalLabel;
-                if (priceLabel) option.textContent = priceLabel;
-            });
-            $('#subscriptionCheckoutNote').textContent = 'Confirm your M-Pesa';
         };
         $$('.payment-tab').forEach((tab, index, tabs) => {
             tab.addEventListener('click', () => updatePaymentUI(tab.dataset.paymentMethod));
@@ -1286,13 +1239,6 @@
             });
         });
         updatePaymentUI();
-        $('#paypalDonationButton').addEventListener('click', () => {
-            submitPayPalCheckout({
-                amount: '25.00',
-                itemName: 'The Sky Nation donation (KES 1,500)',
-                custom: 'donation'
-            });
-        });
 
         $('#postTopicForm').addEventListener('submit', async function (event) {
             event.preventDefault();
@@ -1535,16 +1481,16 @@
                 const user = session && session.user ? session.user : null;
                 activeUser = user;
                 setLoginButton(user);
-                setSubscriptionIdentity(user);
                 if (!articleReturnUrl) window.setTimeout(() => ensurePaidAccountAccess(user), 0);
             });
         }
 
+        const requestedPaymentMethod = pageQuery.get('method');
         const requestedPlan = pageQuery.get('plan');
         if (requestedPlan && subscriptionPlans[requestedPlan]) {
-            $('#subscribePlan').value = requestedPlan;
+            const planSelect = requestedPaymentMethod === 'paypal' ? $('#paypalPlan') : $('#mpesaPlan');
+            if (planSelect) planSelect.value = requestedPlan;
         }
-        const requestedPaymentMethod = pageQuery.get('method');
         if (requestedPaymentMethod === 'mpesa' || requestedPaymentMethod === 'paypal') {
             updatePaymentUI(requestedPaymentMethod);
         }
@@ -1558,7 +1504,6 @@
                 if (user) {
                     activeUser = user;
                     setLoginButton(user);
-                    setSubscriptionIdentity(user);
                     if (articleReturnUrl) {
                         window.location.replace(articleReturnUrl);
                         return;
