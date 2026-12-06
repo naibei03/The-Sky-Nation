@@ -231,7 +231,7 @@
 
         try {
             const now = new Date().toISOString();
-            const [subscriptionResult, adminResult] = await Promise.all([
+            const [subscriptionResult, adminResult, adminIdentityResult] = await Promise.all([
                 client
                     .from('subscriptions')
                     .select('plan,ends_at')
@@ -242,14 +242,16 @@
                     .order('ends_at', { ascending: false })
                     .limit(1)
                     .maybeSingle(),
-                client.rpc('is_sky_nation_admin')
+                client.rpc('is_sky_nation_admin'),
+                client.rpc('is_sky_nation_admin_identity')
             ]);
             if (subscriptionResult.error) throw subscriptionResult.error;
             if (adminResult.error) throw adminResult.error;
+            if (adminIdentityResult.error) throw adminIdentityResult.error;
             if (requestId !== accountStatusRequestId || !currentUser || currentUser.id !== user.id) return;
-            if (adminPortalLink) adminPortalLink.hidden = adminResult.data !== true;
+            if (adminPortalLink) adminPortalLink.hidden = adminIdentityResult.data !== true;
 
-            if (adminResult.data === true) {
+            if (adminResult.data === true || adminIdentityResult.data === true) {
                 accountStatusBadge.dataset.state = 'admin';
                 accountStatusText.textContent = `${displayName} • Editorial Admin`;
                 planAction.hidden = true;

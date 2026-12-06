@@ -38,7 +38,7 @@
     const inactivityMessage = 'Signed out due to 50 minutes of inactivity. Please log in again.';
     const inactivityTimeoutMs = 50 * 60 * 1000;
     const networkErrorMessage = 'Network error, please refresh.';
-    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|failed to send (?:a )?request to the edge function|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
+    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|offline/i;
 
     const normalizeUserMessage = (message) => {
         const text = String(message || '');
@@ -65,6 +65,7 @@
     };
 
     const setStatus = (element, message, state) => {
+        if (!element) return;
         element.textContent = normalizeUserMessage(message);
         if (state) element.dataset.state = state;
         else delete element.dataset.state;
@@ -91,7 +92,7 @@
     };
 
     const requireClient = () => {
-        if (!client) throw new Error(networkErrorMessage);
+        if (!client) throw new Error('Supabase client is not initialized. Reload the page and try again.');
     };
 
     const requireAdmin = () => {
@@ -1142,17 +1143,24 @@
 
     const handleLogin = async (event) => {
         event.preventDefault();
+        const form = $('#adminLoginForm');
         const button = $('#adminLoginButton');
+        const emailInput = $('#adminEmail');
+        const passwordInput = $('#adminPassword');
+        if (!form || !button || !emailInput || !passwordInput) {
+            setStatus(loginStatus, 'The admin sign-in form is incomplete. Reload the page and try again.', 'error');
+            return;
+        }
         button.disabled = true;
         setStatus(loginStatus, 'Signing in…', '');
         try {
             requireClient();
             const { error } = await client.auth.signInWithPassword({
-                email: $('#adminEmail').value.trim(),
-                password: $('#adminPassword').value
+                email: emailInput.value.trim(),
+                password: passwordInput.value
             });
             if (error) throw error;
-            $('#adminLoginForm').reset();
+            form.reset();
             await verifyAdminSession();
         } catch (error) {
             const target = mfaPanel.hidden ? loginStatus : mfaStatus;
@@ -2089,7 +2097,7 @@
     }
 
     if (!client) {
-        setStatus(loginStatus, networkErrorMessage, 'error');
+        setStatus(loginStatus, 'Supabase client is unavailable. Check connectivity and reload the page.', 'error');
     } else {
         verifyAdminSession().catch((error) => {
             adminUser = null;
@@ -2098,10 +2106,12 @@
             console.error('Admin verification failed:', error);
         });
     }
-})().catch(() => {
+})().catch((error) => {
     const status = document.querySelector('#adminLoginStatus');
     if (status) {
-        status.textContent = 'Network error, please refresh.';
+        status.textContent = error && error.message
+            ? `Admin page initialization failed: ${error.message}`
+            : 'Admin page initialization failed. Reload the page and try again.';
         status.dataset.state = 'error';
     }
 });

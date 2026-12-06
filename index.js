@@ -218,7 +218,7 @@
     const getAccountAccessStatus = async (userId) => {
         await requireClient();
         const now = new Date().toISOString();
-        const [subscriptionResult, adminResult] = await Promise.all([
+        const [subscriptionResult, adminResult, adminIdentityResult] = await Promise.all([
             client
                 .from('subscriptions')
                 .select('plan,ends_at')
@@ -229,13 +229,16 @@
                 .order('ends_at', { ascending: false })
                 .limit(1)
                 .maybeSingle(),
-            client.rpc('is_sky_nation_admin')
+            client.rpc('is_sky_nation_admin'),
+            client.rpc('is_sky_nation_admin_identity')
         ]);
         if (subscriptionResult.error) throw subscriptionResult.error;
         if (adminResult.error) throw adminResult.error;
+        if (adminIdentityResult.error) throw adminIdentityResult.error;
         return {
             subscription: subscriptionResult.data,
-            isAdmin: adminResult.data === true
+            isAdmin: adminResult.data === true,
+            isAdminIdentity: adminIdentityResult.data === true
         };
     };
 
@@ -266,9 +269,9 @@
         try {
             const access = knownAccess || await getAccountAccessStatus(user.id);
             if (requestId !== accountStatusRequestId || !activeUser || activeUser.id !== user.id) return;
-            if (adminPortalLink) adminPortalLink.hidden = !access.isAdmin;
+            if (adminPortalLink) adminPortalLink.hidden = !access.isAdminIdentity;
 
-            if (access.isAdmin) {
+            if (access.isAdmin || access.isAdminIdentity) {
                 accountStatusBadge.dataset.state = 'admin';
                 accountStatusText.textContent = `${displayName} • Editorial Admin`;
                 if (subscribeButton) subscribeButton.hidden = true;
@@ -305,7 +308,7 @@
             const access = await getAccountAccessStatus(user.id);
             if (requestId !== accountAccessRequestId || !activeUser || activeUser.id !== user.id) return false;
             await updateAccountStatusBadge(user, access);
-            if (access.isAdmin || access.subscription || pendingStory) {
+            if (access.isAdmin || access.isAdminIdentity || access.subscription || pendingStory) {
                 promptedSubscriptionUserId = null;
                 return true;
             }
@@ -1265,8 +1268,7 @@
                             full_name: fullName,
                             email,
                             phone: normalizedPhone.replace(/^\+/, ''),
-                            plan: planId,
-                            amount_kes: plan.amount
+                            plan: planId
                         }
                     });
                     if (paymentError) {
