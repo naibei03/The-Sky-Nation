@@ -512,21 +512,42 @@
 
     try {
         const savedWebhook = window.localStorage.getItem(webhookStorageKey);
-        if (webhookInput) webhookInput.value = savedWebhook && savedWebhook.trim() ? savedWebhook : defaultWebhookUrl;
+        const safeSavedWebhook = savedWebhook ? safeHttpUrl(savedWebhook.trim()) : null;
+        const initialWebhook = safeSavedWebhook && new URL(safeSavedWebhook).protocol === 'https:'
+            ? safeSavedWebhook
+            : defaultWebhookUrl;
+        if (savedWebhook && initialWebhook === defaultWebhookUrl && savedWebhook !== defaultWebhookUrl) {
+            console.warn('Ignoring an invalid saved social webhook URL and using the configured fallback.');
+        }
+        if (webhookInput) webhookInput.value = initialWebhook;
     } catch (error) {
         if (webhookInput) webhookInput.value = defaultWebhookUrl;
         setStatus(publishStatus, 'Webhook settings could not be restored from this browser.', 'error');
     }
 
     const getWebhookUrl = () => {
-        if (!webhookInput) throw new Error('The social webhook field is unavailable. Reload the page and try again.');
-        const value = webhookInput.value.trim();
-        if (!value) return null;
-        const safeUrl = safeHttpUrl(value);
-        if (!safeUrl || new URL(safeUrl).protocol !== 'https:') {
+        const inputValue = webhookInput ? webhookInput.value.trim() : '';
+        let storedValue = '';
+        try {
+            storedValue = window.localStorage.getItem(webhookStorageKey) || '';
+        } catch (error) {
+            console.warn('Could not read the saved social webhook URL:', error);
+        }
+
+        const candidates = inputValue
+            ? [inputValue]
+            : [storedValue.trim(), defaultWebhookUrl];
+        for (const value of candidates) {
+            if (!value) continue;
+            const safeUrl = safeHttpUrl(value);
+            if (safeUrl && new URL(safeUrl).protocol === 'https:') return safeUrl;
+            if (inputValue) break;
+            console.warn('Ignoring an invalid saved social webhook URL and trying the configured fallback.');
+        }
+        if (inputValue) {
             throw new Error('Use a valid HTTPS webhook URL.');
         }
-        return safeUrl;
+        return null;
     };
 
     const getShareTargets = (type) => {
@@ -2077,15 +2098,16 @@
     on('#publicationType', 'change', updatePublicationType);
     if (webhookInput) webhookInput.addEventListener('change', () => {
         try {
-            const webhookUrl = getWebhookUrl();
-            if (webhookUrl) {
-                window.localStorage.setItem(webhookStorageKey, webhookUrl);
-                setStatus(publishStatus, 'Webhook setting saved in this browser.', 'success');
-            } else {
+            if (!webhookInput.value.trim()) {
                 window.localStorage.removeItem(webhookStorageKey);
-                if (webhookInput) webhookInput.value = defaultWebhookUrl;
+                webhookInput.value = defaultWebhookUrl;
                 setStatus(publishStatus, 'Using the built-in webhook URL.', 'success');
+                return;
             }
+            const webhookUrl = getWebhookUrl();
+            if (!webhookUrl) throw new Error('No valid social webhook URL is configured.');
+            window.localStorage.setItem(webhookStorageKey, webhookUrl);
+            setStatus(publishStatus, 'Webhook setting saved in this browser.', 'success');
         } catch (error) {
             setStatus(publishStatus, errorMessage(error), 'error');
         }

@@ -159,7 +159,7 @@
             window.supabaseSdkReady = new Promise((resolve, reject) => {
                 const loadSource = (index) => {
                     if (index >= sources.length) {
-                        reject(new Error('Network error, please refresh.'));
+                        reject(new Error('Could not load the Supabase client library from the configured CDNs.'));
                         return;
                     }
                     const script = document.createElement('script');
@@ -300,7 +300,7 @@
                             <button type="button" class="secondary" data-quick-view="articles">Manage articles</button>
                             <button type="button" class="secondary" data-quick-view="ads">Manage ads</button>
                             <button type="button" class="secondary" data-quick-view="stories">Manage contributors</button>
-                            <button type="button" class="secondary" data-quick-view="publish" data-focus-target="shareWebhookUrl">Social distribution</button>
+                            <button type="button" class="secondary" data-quick-view="publish" data-focus-target="webhook-url">Social distribution</button>
                         </nav>
                     </section>
 
@@ -372,9 +372,9 @@
                     <fieldset class="share-settings">
                         <legend>Auto-Share &amp; Social Distribution</legend>
                         <div class="field">
-                            <label for="shareWebhookUrl">Optional webhook URL</label>
-                            <input id="shareWebhookUrl" type="url" maxlength="2048" placeholder="https://hook.make.com/...">
-                            <small>Saved in this browser only. Add a Make.com, Zapier, or Buffer webhook to automatically distribute newly published articles. For articles, the payload contains the headline, article link, image URL, and selected destinations. Without a webhook, share shortcuts appear after publishing.</small>
+                            <label for="webhook-url">Webhook URL</label>
+                            <input id="webhook-url" type="url" maxlength="2048" placeholder="https://...">
+                            <small>The built-in webhook URL is pre-filled automatically. You can replace it with a per-browser override; clear it to restore the built-in URL. Published articles and videos are sent automatically.</small>
                         </div>
                         <div class="share-targets">
                             <label class="checkbox-field"><input type="checkbox" id="shareArticleWhatsApp"> Articles: WhatsApp Channel</label>
