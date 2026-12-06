@@ -194,6 +194,12 @@
         return fullName || String(user && user.email || '').split('@')[0] || 'Reader';
     };
 
+    const canAccessAdminPortal = (user) => Boolean(
+        user
+        && user.email_confirmed_at
+        && String(user.email || '').trim().toLowerCase() === 'naibeisamwel19@gmail.com'
+    );
+
     const subscriptionPlanLabel = (plan) => ({
         daily: '1 Day',
         weekly: 'Weekly',
@@ -205,9 +211,7 @@
 
     const updateAccountStatusBadge = async (user) => {
         const requestId = ++accountStatusRequestId;
-        if (adminPortalLink) {
-            adminPortalLink.hidden = !user;
-        }
+        if (adminPortalLink) adminPortalLink.hidden = !canAccessAdminPortal(user);
         if (!accountStatusBadge || !accountStatusText || !planAction) return;
         if (!user) {
             accountStatusBadge.hidden = true;
@@ -249,7 +253,6 @@
             if (adminResult.error) throw adminResult.error;
             if (adminIdentityResult.error) throw adminIdentityResult.error;
             if (requestId !== accountStatusRequestId || !currentUser || currentUser.id !== user.id) return;
-            if (adminPortalLink) adminPortalLink.hidden = adminIdentityResult.data !== true;
 
             if (adminResult.data === true || adminIdentityResult.data === true) {
                 accountStatusBadge.dataset.state = 'admin';
