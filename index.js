@@ -87,12 +87,11 @@
     let pendingStory = false;
     let pendingConfirmationRedirect = null;
     let storyRefreshInProgress = false;
-    let registrationFeeDue = true;
     let accountStatusRequestId = 0;
     let accountAccessRequestId = 0;
     let promptedSubscriptionUserId = null;
     const networkErrorMessage = 'Network error, please refresh.';
-    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
+    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|failed to send (?:a )?request to the edge function|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
 
     const normalizeUserMessage = (message) => {
         const text = String(message || '');
@@ -148,7 +147,7 @@
         yearly: { amount: 599, usdAmount: '10.50', durationDays: 365, label: 'Yearly' },
         premium: { amount: 999, usdAmount: '20.00', durationDays: 365, label: 'Premium Articles' }
     };
-    const paypalRecipientEmail = 'naibeisamwel19@gmail.com';
+    const paypalRecipientEmail = 'editor@skynation.co.ke';
     const mpesaPaymentFunction = ['hyper', 'api'].join('-');
     let activePaymentMethod = 'mpesa';
 
@@ -243,7 +242,7 @@
     const updateAccountStatusBadge = async (user, knownAccess) => {
         const requestId = ++accountStatusRequestId;
         if (adminPortalLink) {
-            adminPortalLink.hidden = String(user && user.email || '').trim().toLowerCase() !== 'naibeisamwel19@gmail.com';
+            adminPortalLink.hidden = true;
         }
         if (!accountStatusBadge || !accountStatusText) return;
         if (!user) {
@@ -267,6 +266,7 @@
         try {
             const access = knownAccess || await getAccountAccessStatus(user.id);
             if (requestId !== accountStatusRequestId || !activeUser || activeUser.id !== user.id) return;
+            if (adminPortalLink) adminPortalLink.hidden = !access.isAdmin;
 
             if (access.isAdmin) {
                 accountStatusBadge.dataset.state = 'admin';
@@ -305,7 +305,7 @@
             const access = await getAccountAccessStatus(user.id);
             if (requestId !== accountAccessRequestId || !activeUser || activeUser.id !== user.id) return false;
             await updateAccountStatusBadge(user, access);
-            if (access.isAdmin || access.subscription) {
+            if (access.isAdmin || access.subscription || pendingStory) {
                 promptedSubscriptionUserId = null;
                 return true;
             }
@@ -807,17 +807,25 @@
         const firstName = $('#signupFirstName');
         const otherNames = $('#signupOtherNames');
         const confirmPassword = $('#signupConfirmPassword');
-        $('#signupFirstNameGroup').hidden = !isSignup;
-        $('#signupOtherNamesGroup').hidden = !isSignup;
-        $('#signupConfirmPasswordGroup').hidden = !isSignup;
-        firstName.required = isSignup;
-        otherNames.required = isSignup;
-        confirmPassword.required = isSignup;
-        $('#loginPassword').autocomplete = isSignup ? 'new-password' : 'current-password';
-        $('#passwordHelp').hidden = !isSignup;
-        $('#signupConfirmation').hidden = true;
-        $('#loginForm').hidden = false;
-        $('#resendConfirmationMessage').textContent = '';
+        const firstNameGroup = $('#signupFirstNameGroup');
+        const otherNamesGroup = $('#signupOtherNamesGroup');
+        const confirmPasswordGroup = $('#signupConfirmPasswordGroup');
+        const loginPassword = $('#loginPassword');
+        const passwordHelp = $('#passwordHelp');
+        const confirmation = $('#signupConfirmation');
+        const loginForm = $('#loginForm');
+        const resendMessage = $('#resendConfirmationMessage');
+        if (firstNameGroup) firstNameGroup.hidden = !isSignup;
+        if (otherNamesGroup) otherNamesGroup.hidden = !isSignup;
+        if (confirmPasswordGroup) confirmPasswordGroup.hidden = !isSignup;
+        if (firstName) firstName.required = isSignup;
+        if (otherNames) otherNames.required = isSignup;
+        if (confirmPassword) confirmPassword.required = isSignup;
+        if (loginPassword) loginPassword.autocomplete = isSignup ? 'new-password' : 'current-password';
+        if (passwordHelp) passwordHelp.hidden = !isSignup;
+        if (confirmation) confirmation.hidden = true;
+        if (loginForm) loginForm.hidden = false;
+        if (resendMessage) resendMessage.textContent = '';
         const accountSwitch = $('#switchToSubscribe');
         if (accountSwitch) {
             accountSwitch.textContent = mode === 'signup'
@@ -872,45 +880,20 @@
     };
 
     const openStorySubmission = async (user) => {
-        await requireClient();
         activeUser = user;
         setLoginButton(user);
         updateAccountStatusBadge(user);
-        if (!await hasActiveSubscription(user.id)) {
-            pendingStory = true;
-            closeAllModals();
-            showInlineMessage(
-                subscriptionMessage,
-                'An active subscription is required before submitting a story. Subscription requests remain pending until payment is verified.',
-                true
-            );
-            openModal(modals.subscribe);
-            return;
+        closeAllModals();
+        const fullName = $('#storyFullName');
+        const email = $('#storyEmail');
+        if (fullName) {
+            fullName.value = user.user_metadata && user.user_metadata.full_name
+                ? user.user_metadata.full_name
+                : '';
         }
-
-        const { data, error } = await client
-            .from('story_submissions')
-            .select('registration_fee_paid,registration_payment_reference')
-            .eq('user_id', user.id)
-            .limit(100);
-        if (error) throw error;
-        const previousRegistration = Array.isArray(data) && data.some((submission) =>
-            submission.registration_fee_paid || String(submission.registration_payment_reference || '').trim()
-        );
-        registrationFeeDue = !previousRegistration;
-        $('#registrationReferenceGroup').hidden = !registrationFeeDue;
-        $('#registrationPaymentReference').required = registrationFeeDue;
-        $('#registrationPaymentReference').value = '';
-        const registrationNote = $('#registrationFeeNote');
-        registrationNote.textContent = registrationFeeDue
-            ? 'First-time writer registration fee. Provide the M-Pesa reference for newsroom verification.'
-            : 'Writer registration has already been submitted or verified; this one-time fee will not be requested again.';
-        $('#storyFullName').value = user.user_metadata && user.user_metadata.full_name
-            ? user.user_metadata.full_name
-            : '';
-        $('#storyEmail').value = user.email || '';
+        if (email) email.value = user.email || '';
         showInlineMessage(storySubmissionMessage, '', false);
-        pendingStory = false;
+        pendingStory = true;
         openModal(modals.storySubmission);
     };
 
@@ -924,11 +907,16 @@
             return redirectUrl.href;
         };
         const showSignupConfirmation = (email) => {
-            $('#signupConfirmationEmail').textContent = email;
-            $('#loginForm').hidden = true;
-            $('#signupConfirmation').hidden = false;
-            $('#resendConfirmationMessage').textContent = '';
-            $('#resendConfirmationButton').focus();
+            const confirmationEmail = $('#signupConfirmationEmail');
+            const loginForm = $('#loginForm');
+            const confirmation = $('#signupConfirmation');
+            const resendMessage = $('#resendConfirmationMessage');
+            const resendButton = $('#resendConfirmationButton');
+            if (confirmationEmail) confirmationEmail.textContent = email;
+            if (loginForm) loginForm.hidden = true;
+            if (confirmation) confirmation.hidden = false;
+            if (resendMessage) resendMessage.textContent = '';
+            if (resendButton) resendButton.focus();
         };
         $('#year').textContent = String(new Date().getFullYear());
         Object.values(modals).forEach((modal) => {
@@ -977,7 +965,8 @@
             openModal(modals.subscribe);
         });
 
-        $('#loginBtn').addEventListener('click', async (event) => {
+        const loginButton = $('#loginBtn');
+        if (loginButton) loginButton.addEventListener('click', async (event) => {
             event.preventDefault();
             if (!activeUser) {
                 setAuthMode('login');
@@ -998,7 +987,8 @@
             }
         });
 
-        $('#signUpBtn').addEventListener('click', (event) => {
+        const signUpButton = $('#signUpBtn');
+        if (signUpButton) signUpButton.addEventListener('click', (event) => {
             event.preventDefault();
             if (activeUser) return;
             pendingSubscribe = true;
@@ -1006,28 +996,42 @@
             openModal(modals.login);
         });
 
-        $('#loginForm').addEventListener('submit', async (event) => {
+        const loginForm = $('#loginForm');
+        if (loginForm) loginForm.addEventListener('submit', async (event) => {
             event.preventDefault();
+            const emailInput = $('#loginEmail');
+            const passwordInput = $('#loginPassword');
+            const firstNameInput = $('#signupFirstName');
+            const otherNamesInput = $('#signupOtherNames');
+            const confirmPasswordInput = $('#signupConfirmPassword');
+            if (!emailInput || !passwordInput) {
+                showInlineMessage(loginMessage, 'The sign-in form is incomplete. Refresh the page and try again.', true);
+                return;
+            }
             if (!event.currentTarget.reportValidity()) return;
-            const email = $('#loginEmail').value.trim().toLowerCase();
-            const password = $('#loginPassword').value;
-            const firstName = $('#signupFirstName').value.trim();
-            const otherNames = $('#signupOtherNames').value.trim();
+            const email = emailInput.value.trim().toLowerCase();
+            const password = passwordInput.value;
+            const firstName = firstNameInput ? firstNameInput.value.trim() : '';
+            const otherNames = otherNamesInput ? otherNamesInput.value.trim() : '';
             const legalName = `${firstName} ${otherNames}`.trim();
             if (authMode === 'signup') {
+                if (!firstNameInput || !otherNamesInput || !confirmPasswordInput) {
+                    showInlineMessage(loginMessage, 'The account creation form is incomplete. Refresh the page and try again.', true);
+                    return;
+                }
                 if (!firstName || !otherNames) {
-                    showInlineMessage(loginMessage, 'Enter both your first name and other names as they appear on your ID.', true);
-                    (!firstName ? $('#signupFirstName') : $('#signupOtherNames')).focus();
+                    showInlineMessage(loginMessage, 'Enter your first name and other names.', true);
+                    (!firstName ? firstNameInput : otherNamesInput).focus();
                     return;
                 }
                 if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(password)) {
                     showInlineMessage(loginMessage, 'Choose a strong password with at least 8 characters, including uppercase, lowercase, and a number.', true);
-                    $('#loginPassword').focus();
+                    passwordInput.focus();
                     return;
                 }
-                if ($('#signupConfirmPassword').value !== password) {
+                if (confirmPasswordInput.value !== password) {
                     showInlineMessage(loginMessage, 'Password and confirmation password do not match.', true);
-                    $('#signupConfirmPassword').focus();
+                    confirmPasswordInput.focus();
                     return;
                 }
             }
@@ -1045,7 +1049,7 @@
                     })
                     : await client.auth.signInWithPassword({ email, password });
                 if (result.error) throw result.error;
-                if (!result.data.user) throw new Error(networkErrorMessage);
+                if (!result.data.user) throw new Error('Sign-in did not return an account. Please try again.');
                 if (!result.data.user.email_confirmed_at) {
                     if (result.data.session) {
                         const { error: signOutError } = await client.auth.signOut();
@@ -1063,8 +1067,9 @@
                 activeUser = result.data.user;
                 setLoginButton(activeUser);
                 showInlineMessage(loginMessage, '', false);
-                $('#loginForm').reset();
-                $('#signupConfirmation').hidden = true;
+                loginForm.reset();
+                const confirmation = $('#signupConfirmation');
+                if (confirmation) confirmation.hidden = true;
                 pendingConfirmationRedirect = null;
                 if (articleReturnUrl) {
                     closeAllModals();
@@ -1087,36 +1092,48 @@
             }
         });
 
-        $('#switchToSubscribe').addEventListener('click', (event) => {
+        const switchToSubscribe = $('#switchToSubscribe');
+        if (switchToSubscribe) switchToSubscribe.addEventListener('click', (event) => {
             event.preventDefault();
             setAuthMode(authMode === 'signup' ? 'login' : 'signup');
         });
-        $('#resendConfirmationButton').addEventListener('click', async (event) => {
+        const resendConfirmationButton = $('#resendConfirmationButton');
+        if (resendConfirmationButton) resendConfirmationButton.addEventListener('click', async (event) => {
             const button = event.currentTarget;
+            const confirmationEmail = $('#signupConfirmationEmail');
+            const resendMessage = $('#resendConfirmationMessage');
+            if (!confirmationEmail || !resendMessage) {
+                showInlineMessage(loginMessage, 'The confirmation form is incomplete. Refresh the page and try again.', true);
+                return;
+            }
             button.disabled = true;
-            showInlineMessage($('#resendConfirmationMessage'), 'Sending confirmation email…', false);
+            showInlineMessage(resendMessage, 'Sending confirmation email…', false);
             try {
                 await requireClient();
                 const { error } = await client.auth.resend({
                     type: 'signup',
-                    email: $('#signupConfirmationEmail').textContent.trim(),
+                    email: confirmationEmail.textContent.trim(),
                     options: { emailRedirectTo: pendingConfirmationRedirect || getConfirmationRedirectUrl() }
                 });
                 if (error) throw error;
-                showInlineMessage($('#resendConfirmationMessage'), 'A new confirmation email has been sent. Check your inbox and spam folder.', false);
+                showInlineMessage(resendMessage, 'A new confirmation email has been sent. Check your inbox and spam folder.', false);
             } catch (error) {
-                showInlineMessage($('#resendConfirmationMessage'), `Could not resend confirmation email: ${errorMessage(error)}`, true);
+                showInlineMessage(resendMessage, `Could not resend confirmation email: ${errorMessage(error)}`, true);
             } finally {
                 button.disabled = false;
             }
         });
-        $('#backToLoginFromConfirmation').addEventListener('click', () => {
+        const backToLoginFromConfirmation = $('#backToLoginFromConfirmation');
+        if (backToLoginFromConfirmation) backToLoginFromConfirmation.addEventListener('click', () => {
             setAuthMode('login');
-            $('#loginEmail').focus();
+            const emailInput = $('#loginEmail');
+            if (emailInput) emailInput.focus();
         });
         $$('.password-toggle').forEach((button) => {
             button.addEventListener('click', () => {
-                const input = button.closest('.password-input').querySelector('input');
+                const container = button.closest('.password-input');
+                const input = container && container.querySelector('input');
+                if (!input) return;
                 const showPassword = input.type === 'password';
                 input.type = showPassword ? 'text' : 'password';
                 button.textContent = showPassword ? 'Hide' : 'Show';
@@ -1126,7 +1143,8 @@
             });
         });
 
-        $('#switchToLogin').addEventListener('click', (event) => {
+        const switchToLogin = $('#switchToLogin');
+        if (switchToLogin) switchToLogin.addEventListener('click', (event) => {
             event.preventDefault();
             pendingSubscribe = true;
             closeAllModals();
@@ -1134,7 +1152,8 @@
             openModal(modals.login);
         });
 
-        $('#backToLogin').addEventListener('click', (event) => {
+        const backToLogin = $('#backToLogin');
+        if (backToLogin) backToLogin.addEventListener('click', (event) => {
             event.preventDefault();
             closeAllModals();
             setAuthMode('login');
@@ -1149,12 +1168,18 @@
             });
         });
 
-        $('#forgotPasswordForm').addEventListener('submit', async function (event) {
+        const forgotPasswordForm = $('#forgotPasswordForm');
+        if (forgotPasswordForm) forgotPasswordForm.addEventListener('submit', async function (event) {
             event.preventDefault();
-            if (!this.reportValidity()) return;
-            const email = $('#resetEmail').value.trim().toLowerCase();
+            const emailInput = $('#resetEmail');
             const message = $('#resetSuccessMessage');
             const submitButton = $('#resetSubmitButton');
+            if (!emailInput || !message || !submitButton) {
+                showInlineMessage(loginMessage, 'The password reset form is incomplete. Refresh the page and try again.', true);
+                return;
+            }
+            if (!this.reportValidity()) return;
+            const email = emailInput.value.trim().toLowerCase();
             const originalButtonText = submitButton.textContent;
             message.textContent = '';
             message.hidden = true;
@@ -1410,6 +1435,7 @@
                     submitted_by: user.id
                 });
                 if (error) throw error;
+                pendingStory = false;
                 this.reset();
                 showInlineMessage(topicMessage, 'Your topic has been submitted.', false);
             } catch (error) {
@@ -1419,11 +1445,10 @@
             }
         });
 
-        submitStoryForm.addEventListener('submit', async function (event) {
+        if (submitStoryForm && submitStorySaveButton) submitStoryForm.addEventListener('submit', async function (event) {
             event.preventDefault();
             if (!this.reportValidity()) return;
 
-            let uploadedPath = null;
             submitStorySaveButton.disabled = true;
             showInlineMessage(storySubmissionMessage, 'Submitting your story…', false);
             try {
@@ -1436,70 +1461,17 @@
                     openModal(modals.login);
                     return;
                 }
-                if (!await hasActiveSubscription(user.id)) {
-                    pendingStory = true;
-                    closeAllModals();
-                    showInlineMessage(subscriptionMessage, 'An active subscription is required before submitting a story.', true);
-                    openModal(modals.subscribe);
-                    return;
-                }
-
-                const documentFile = $('#verificationDocument').files[0] || null;
-                const allowedDocumentTypes = ['application/pdf', 'image/jpeg', 'image/png'];
-                if (!documentFile || !allowedDocumentTypes.includes(documentFile.type)) {
-                    throw new Error('Choose a PDF, JPG, or PNG verification document.');
-                }
-                if (documentFile.size > 8 * 1024 * 1024) {
-                    throw new Error('The verification document must be 8 MB or smaller.');
-                }
-
-                const { data: previousSubmissions, error: previousError } = await client
-                    .from('story_submissions')
-                    .select('registration_fee_paid,registration_payment_reference')
-                    .eq('user_id', user.id)
-                    .limit(100);
-                if (previousError) throw previousError;
-                const registrationAlreadyPaid = Array.isArray(previousSubmissions) && previousSubmissions.some((submission) =>
-                    submission.registration_fee_paid
-                );
-                const hasRegistrationRequest = registrationAlreadyPaid || (Array.isArray(previousSubmissions) && previousSubmissions.some((submission) =>
-                    submission.registration_fee_paid || String(submission.registration_payment_reference || '').trim()
-                ));
-                const registrationReference = hasRegistrationRequest
-                    ? null
-                    : $('#registrationPaymentReference').value.trim();
-                if (!hasRegistrationRequest && !registrationReference) {
-                    throw new Error('Enter the one-time KES 2,000 registration payment reference.');
-                }
-
-                const extension = documentFile.name.includes('.')
-                    ? documentFile.name.split('.').pop().toLowerCase()
-                    : '';
-                const safeExtension = extension === 'pdf' ? 'pdf' : extension === 'jpg' || extension === 'jpeg' ? 'jpg' : 'png';
-                uploadedPath = `${user.id}/${crypto.randomUUID()}.${safeExtension}`;
-                const { error: uploadError } = await client.storage
-                    .from('contributor-docs')
-                    .upload(uploadedPath, documentFile, {
-                        cacheControl: '3600',
-                        contentType: documentFile.type,
-                        upsert: false
-                    });
-                if (uploadError) throw uploadError;
-
                 const { error } = await client.from('story_submissions').insert({
                     user_id: user.id,
                     full_name: $('#storyFullName').value.trim(),
-                    email: user.email || $('#storyEmail').value.trim(),
-                    phone: $('#storyPhone').value.trim(),
+                    email: $('#storyEmail').value.trim(),
+                    phone: $('#storyPhone').value.trim() || null,
+                    writing_experience: $('#storyExperience').value.trim(),
                     headline: $('#storyHeadline').value.trim(),
-                    story_body: $('#storyBody').value.trim(),
-                    document_url: uploadedPath,
-                    registration_fee_paid: registrationAlreadyPaid,
-                    registration_payment_reference: registrationReference,
-                    story_payment_reference: $('#storyPaymentReference').value.trim()
+                    category: $('#storyCategory').value,
+                    story_body: $('#storyBody').value.trim()
                 });
                 if (error) throw error;
-                uploadedPath = null;
                 this.reset();
                 $('#storyFullName').value = user.user_metadata && user.user_metadata.full_name
                     ? user.user_metadata.full_name
@@ -1507,28 +1479,17 @@
                 $('#storyEmail').value = user.email || '';
                 showInlineMessage(
                     storySubmissionMessage,
-                    'Story submitted for review. Both fees remain unverified until the newsroom confirms the payment references.',
+                    'Your story has been submitted free of charge for editorial review.',
                     false
                 );
                 await openStorySubmission(user);
                 showInlineMessage(
                     storySubmissionMessage,
-                    'Story submitted for review. Both fees remain unverified until the newsroom confirms the payment references.',
+                    'Your story has been submitted free of charge for editorial review.',
                     false
                 );
             } catch (error) {
-                let message = `Story submission failed: ${errorMessage(error)}`;
-                if (uploadedPath) {
-                    try {
-                        const { error: cleanupError } = await client.storage
-                            .from('contributor-docs')
-                            .remove([uploadedPath]);
-                        if (cleanupError) message += ` Document cleanup also failed: ${cleanupError.message}`;
-                    } catch (cleanupError) {
-                        message += ` Document cleanup also failed: ${cleanupError.message}`;
-                    }
-                }
-                showInlineMessage(storySubmissionMessage, message, true);
+                showInlineMessage(storySubmissionMessage, `Story submission failed: ${errorMessage(error)}`, true);
             } finally {
                 submitStorySaveButton.disabled = false;
             }

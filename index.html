@@ -35,9 +35,20 @@
                 "https://wa.me/254707668915"
             ],
             "telephone": "+254707668915",
+            "email": "editor@skynation.co.ke",
+            "founder": {
+                "@type": "Person",
+                "name": "Samwel Naibei",
+                "jobTitle": "Founder & Editor-in-Chief",
+                "address": {
+                    "@type": "PostalAddress",
+                    "addressLocality": "Rongai, Nairobi",
+                    "addressCountry": "KE"
+                }
+            },
             "address": {
                 "@type": "PostalAddress",
-                "addressLocality": "Naivasha-Nakuru Highway",
+                "addressLocality": "Rongai, Nairobi",
                 "addressCountry": "KE"
             }
         }
@@ -1416,11 +1427,11 @@
                 <form id="paypalSubscribeForm">
                     <div class="form-grid">
                         <div class="form-group">
-                            <label for="paypalFirstName">First Name (as on ID)</label>
+                            <label for="paypalFirstName">First Name</label>
                             <input type="text" id="paypalFirstName" autocomplete="given-name" maxlength="80" required>
                         </div>
                         <div class="form-group">
-                            <label for="paypalOtherNames">Other Names (as on ID)</label>
+                            <label for="paypalOtherNames">Other Names</label>
                             <input type="text" id="paypalOtherNames" autocomplete="additional-name" maxlength="120" required>
                         </div>
                         <div class="form-group full-width">
@@ -1456,11 +1467,11 @@
             <form id="loginForm">
                 <div class="form-grid">
                     <div class="form-group" id="signupFirstNameGroup" hidden>
-                        <label for="signupFirstName">First Name (as on ID)</label>
+                        <label for="signupFirstName">First Name</label>
                         <input type="text" id="signupFirstName" autocomplete="given-name" maxlength="80">
                     </div>
                     <div class="form-group" id="signupOtherNamesGroup" hidden>
-                        <label for="signupOtherNames">Other Names (as on ID)</label>
+                        <label for="signupOtherNames">Other Names</label>
                         <input type="text" id="signupOtherNames" autocomplete="additional-name" maxlength="120">
                     </div>
                     <div class="form-group">
@@ -1548,7 +1559,7 @@
         <div class="modal-content">
             <button class="close-btn" type="button" aria-label="Close">&times;</button>
             <h2 class="form-title">Submit a Story</h2>
-            <p class="submission-note">An active subscription is required. The first contribution includes a one-time KES 2,000 writer registration fee; each story costs KES 5,000. Payment references are manually verified before approval.</p>
+            <p class="submission-note">Submitting a story is free. We welcome experienced writers and contributors; all submissions are reviewed by our editorial team before publication.</p>
             <form id="storySubmissionForm">
                 <div class="form-group">
                     <label for="storyFullName">Full name</label>
@@ -1559,30 +1570,35 @@
                     <input id="storyEmail" type="email" maxlength="254" required>
                 </div>
                 <div class="form-group">
-                    <label for="storyPhone">Phone</label>
-                    <input id="storyPhone" type="tel" maxlength="40" required>
-                </div>
-                <div class="form-group" id="registrationReferenceGroup">
-                    <label for="registrationPaymentReference">Writer registration payment reference — KES 2,000</label>
-                    <input id="registrationPaymentReference" maxlength="120" placeholder="Required for first registration">
-                    <small id="registrationFeeNote">First-time writer registration fee. Provide the M-Pesa reference for newsroom verification.</small>
+                    <label for="storyPhone">Phone (optional)</label>
+                    <input id="storyPhone" type="tel" maxlength="40" autocomplete="tel">
                 </div>
                 <div class="form-group">
-                    <label for="storyPaymentReference">Story publication payment reference — KES 5,000</label>
-                    <input id="storyPaymentReference" maxlength="120" required>
+                    <label for="storyExperience">Writing experience / background</label>
+                    <textarea id="storyExperience" maxlength="5000" required></textarea>
                 </div>
                 <div class="form-group">
-                    <label for="storyHeadline">Story headline</label>
+                    <label for="storyHeadline">Headline</label>
                     <input id="storyHeadline" maxlength="240" required>
                 </div>
                 <div class="form-group">
-                    <label for="storyBody">Story</label>
-                    <textarea id="storyBody" maxlength="50000" required></textarea>
+                    <label for="storyCategory">Category</label>
+                    <select id="storyCategory" required>
+                        <option value="">Select a category</option>
+                        <option value="News">News</option>
+                        <option value="Politics">Politics</option>
+                        <option value="Business">Business</option>
+                        <option value="Society">Society</option>
+                        <option value="Sports">Sports</option>
+                        <option value="Opinion">Opinion</option>
+                        <option value="Culture">Culture</option>
+                        <option value="Technology">Technology</option>
+                        <option value="Other">Other</option>
+                    </select>
                 </div>
                 <div class="form-group">
-                    <label for="verificationDocument">Official verification document</label>
-                    <input id="verificationDocument" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
-                    <small>PDF, JPG, or PNG, up to 8 MB. Stored privately and visible only to you and newsroom admins.</small>
+                    <label for="storyBody">Story draft</label>
+                    <textarea id="storyBody" maxlength="50000" required></textarea>
                 </div>
                 <p class="data-status" id="storySubmissionMessage" role="status" aria-live="polite"></p>
                 <button type="submit" class="form-submit" id="submitStoryButton">Submit for review</button>
@@ -1596,11 +1612,14 @@
             <button class="policy-close">&times;</button>
             <h2 style="color:var(--primary-blue);margin-bottom:1rem;">About The Sky Nation</h2>
             <p><strong>The Sky Nation is an independent digital newsroom built for readers who want fast, verified, and fearless journalism across Kenya.</strong></p>
-            <p>From breaking developments along the Naivasha-Nakuru Highway to national politics, business, sports, and everyday community stories, we cut through the noise with clear reporting, sharp explainers, and real-time video coverage.</p>
+            <p>We cover Kenyan politics, business, sports, and everyday community stories with clear reporting, sharp explainers, and real-time video coverage.</p>
+            <h3>Editorial leadership</h3>
+            <p><strong>Samwel Naibei, Founder &amp; Editor-in-Chief</strong>, leads The Sky Nation from Rongai / Nairobi, Kenya. He guides independent coverage of Kenyan politics, business, society, and sports, with an emphasis on careful verification and clear reporting. He works with contributors and editors to ensure stories are fair, relevant, and grounded in credible sources.</p>
+            <p>Contact the newsroom at <a href="mailto:editor@skynation.co.ke">editor@skynation.co.ke</a> or <a href="tel:+254707668915">0707668915 (+254 707668915)</a>.</p>
             <h2 style="color:var(--primary-blue);margin:1.5rem 0 0.75rem;">Our Mission &amp; Editorial Standards</h2>
             <ul style="padding-left:1.25rem;">
                 <li>Accurate and independent reporting, verified through reliable sources.</li>
-                <li>Transparent corrections and updates through the newsroom's <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">WhatsApp line</a>.</li>
+                <li>Transparent corrections and updates through the newsroom at <a href="mailto:editor@skynation.co.ke">editor@skynation.co.ke</a> or <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">WhatsApp</a>.</li>
                 <li>Clear separation of news, opinion, analysis, and sponsored content.</li>
             </ul>
         </div>
@@ -1614,7 +1633,7 @@
             <p>We do not knowingly publish fabricated information. Sponsored content and advertising must be identified and kept separate from independent editorial decisions.</p>
             <h3>Corrections and updates</h3>
             <p>When we discover a material factual error, we review it promptly and correct or update the story with a clear note where appropriate. Readers may request a review by messaging the newsroom on <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">WhatsApp</a> with the article link and supporting details. We review requests but cannot promise every requested change.</p>
-            <p>Editorial contact: <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">WhatsApp the newsroom</a>.</p>
+            <p>Editorial contact: <a href="mailto:editor@skynation.co.ke">editor@skynation.co.ke</a> · <a href="tel:+254707668915">0707668915 (+254 707668915)</a>.</p>
         </div>
     </div>
 
@@ -1622,9 +1641,9 @@
         <div class="policy-content">
             <button class="policy-close" type="button" aria-label="Close contact details">&times;</button>
             <h2 style="color:var(--primary-blue);margin-bottom:1rem;">Contact Us</h2>
-            <p><strong>Editorial and corrections:</strong> <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">WhatsApp the newsroom</a></p>
-            <p><strong>Newsroom location:</strong> Naivasha-Nakuru Highway.</p>
-            <p><strong>WhatsApp:</strong> <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">+254707668915</a></p>
+            <p><strong>Official newsroom email:</strong> <a href="mailto:editor@skynation.co.ke">editor@skynation.co.ke</a></p>
+            <p><strong>Phone:</strong> <a href="tel:+254707668915">0707668915 (+254 707668915)</a></p>
+            <p><strong>Newsroom location:</strong> Rongai / Nairobi, Kenya.</p>
             <p>For corrections, include the article URL and the facts or documents you would like our editors to review.</p>
         </div>
     </div>
@@ -1646,7 +1665,7 @@
             <p>Google AdSense and other third-party advertising partners may use cookies or similar technologies to serve and measure ads, including personalized ads based on visits to this or other websites. You can opt out of Google's personalized advertising at <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>. You can also review industry opt-out choices at <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer">aboutads.info/choices</a>. Browser settings can be used to control or delete cookies; disabling cookies may affect some site features.</p>
             <h3 style="margin-top:1rem;">Retention, security, and contact</h3>
             <p>We retain information for as long as needed for the purposes above, legal obligations, and security. We use reasonable safeguards, but no internet transmission or storage method is completely secure.</p>
-            <p>Questions or privacy requests: <a href="https://wa.me/254707668915" target="_blank" rel="noopener noreferrer">contact the newsroom on WhatsApp</a>.</p>
+            <p>Questions or privacy requests: <a href="mailto:editor@skynation.co.ke">editor@skynation.co.ke</a> · <a href="tel:+254707668915">0707668915 (+254 707668915)</a>.</p>
         </div>
     </div>
 
@@ -1848,7 +1867,7 @@
         <div class="footer-content">
             <div class="footer-section">
                 <h3>About The Sky Nation</h3>
-                <p>The Sky Nation is Kenya’s fast-moving digital newsroom delivering breaking local stories, sharp political and business insight, and real community voices along the Naivasha-Nakuru Highway and across the nation.</p>
+                <p>The Sky Nation is Kenya’s independent newsroom covering politics, business, society, and sports from Rongai / Nairobi and across the nation.</p>
                 <ul class="footer-links">
                     <li><a href="#" id="aboutLink">About Us</a></li>
                     <li><a href="#" id="editorialLink">Editorial Policy &amp; Corrections</a></li>
@@ -1870,8 +1889,9 @@
             <div class="footer-section">
                 <h3>Contact Us</h3>
                 <div class="contact-info">
-                    <p><a href="tel:+254707668915"><i class="fas fa-phone"></i> +254 707 668 915</a></p>
-                    <p><i class="fas fa-map-marker-alt"></i> Naivasha-Nakuru Highway</p>
+                    <p><a href="mailto:editor@skynation.co.ke"><i class="fas fa-envelope"></i> editor@skynation.co.ke</a></p>
+                    <p><a href="tel:+254707668915"><i class="fas fa-phone"></i> 0707668915 (+254 707668915)</a></p>
+                    <p><i class="fas fa-map-marker-alt"></i> Rongai / Nairobi, Kenya</p>
                     <p><a href="https://wa.me/254707668915" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> WhatsApp: +254707668915</a></p>
                 </div>
                 <ul class="footer-links">

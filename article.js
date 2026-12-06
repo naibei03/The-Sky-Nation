@@ -27,7 +27,7 @@
     let subscriptionCardSequence = 0;
     let engagementRequestId = 0;
     const networkErrorMessage = 'Network error, please refresh.';
-    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
+    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|failed to send (?:a )?request to the edge function|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
 
     const normalizeUserMessage = (message) => {
         const text = String(message || '');
@@ -206,7 +206,7 @@
     const updateAccountStatusBadge = async (user) => {
         const requestId = ++accountStatusRequestId;
         if (adminPortalLink) {
-            adminPortalLink.hidden = String(user && user.email || '').trim().toLowerCase() !== 'naibeisamwel19@gmail.com';
+            adminPortalLink.hidden = !user;
         }
         if (!accountStatusBadge || !accountStatusText || !planAction) return;
         if (!user) {
@@ -247,6 +247,7 @@
             if (subscriptionResult.error) throw subscriptionResult.error;
             if (adminResult.error) throw adminResult.error;
             if (requestId !== accountStatusRequestId || !currentUser || currentUser.id !== user.id) return;
+            if (adminPortalLink) adminPortalLink.hidden = adminResult.data !== true;
 
             if (adminResult.data === true) {
                 accountStatusBadge.dataset.state = 'admin';
@@ -282,6 +283,7 @@
     };
 
     const setStatus = (message, isError) => {
+        if (!status) return;
         const userMessage = normalizeUserMessage(message);
         status.textContent = userMessage;
         status.hidden = !userMessage;
@@ -607,6 +609,7 @@
 
     const setEngagementStatus = (message, isError = false) => {
         const statusElement = $('#engagementStatus');
+        if (!statusElement) return;
         statusElement.replaceChildren();
         statusElement.textContent = normalizeUserMessage(message);
         if (isError) statusElement.dataset.state = 'error';
@@ -615,6 +618,7 @@
 
     const showSignInPrompt = () => {
         const statusElement = $('#engagementStatus');
+        if (!statusElement) return;
         statusElement.replaceChildren(document.createTextNode('Please sign in to like this article. '));
         const link = makeElement('a', 'Sign in');
         link.href = articleSignInUrl();
@@ -623,12 +627,15 @@
     };
 
     const updateCommentComposer = () => {
-        $('#commentForm').hidden = !currentUser;
-        $('#commentSignIn').hidden = Boolean(currentUser);
+        const form = $('#commentForm');
+        const signIn = $('#commentSignIn');
+        if (form) form.hidden = !currentUser;
+        if (signIn) signIn.hidden = Boolean(currentUser);
     };
 
     const renderComments = (comments) => {
         const list = $('#commentList');
+        if (!list) return;
         list.replaceChildren();
         if (!comments.length) {
             list.append(makeElement('p', 'No comments yet. Start the conversation.', 'data-status'));
@@ -689,7 +696,8 @@
         const errors = [];
         const likesResult = results[0];
         if (likesResult.status === 'fulfilled' && !likesResult.value.error) {
-            $('#likeCount').textContent = String(likesResult.value.count || 0);
+            const likeCount = $('#likeCount');
+            if (likeCount) likeCount.textContent = String(likesResult.value.count || 0);
         } else {
             const error = likesResult.status === 'rejected' ? likesResult.reason : likesResult.value.error;
             errors.push(`Likes could not be loaded: ${errorMessage(error)}`);
@@ -697,7 +705,8 @@
 
         const ownLikeResult = results[1];
         if (ownLikeResult.status === 'fulfilled' && !ownLikeResult.value.error) {
-            $('#likeButton').setAttribute('aria-pressed', String(Boolean(ownLikeResult.value.data)));
+            const likeButton = $('#likeButton');
+            if (likeButton) likeButton.setAttribute('aria-pressed', String(Boolean(ownLikeResult.value.data)));
         } else {
             const error = ownLikeResult.status === 'rejected' ? ownLikeResult.reason : ownLikeResult.value.error;
             errors.push(`Your like status could not be loaded: ${errorMessage(error)}`);
@@ -709,8 +718,10 @@
             if (!Array.isArray(comments)) {
                 errors.push(`Comments could not be loaded: ${networkErrorMessage}`);
             } else {
-                $('#commentCount').textContent = String(comments.length);
-                $('#commentsHeadingCount').textContent = `(${comments.length})`;
+                const commentCount = $('#commentCount');
+                const headingCount = $('#commentsHeadingCount');
+                if (commentCount) commentCount.textContent = String(comments.length);
+                if (headingCount) headingCount.textContent = `(${comments.length})`;
                 renderComments(comments);
             }
         } else {
@@ -749,13 +760,15 @@
             window.location.href = articleSignInUrl();
             return;
         }
-        const body = $('#commentBody').value.trim();
+        const bodyInput = $('#commentBody');
+        const submitButton = $('#commentSubmit');
+        if (!bodyInput || !submitButton || !currentArticle || !client) return;
+        const body = bodyInput.value.trim();
         if (!body) {
-            $('#commentBody').focus();
+            bodyInput.focus();
             return;
         }
 
-        const submitButton = $('#commentSubmit');
         submitButton.disabled = true;
         try {
             const { error } = await client.from('article_comments').insert({
@@ -765,7 +778,7 @@
                 body
             });
             if (error) throw error;
-            $('#commentBody').value = '';
+            bodyInput.value = '';
             if (await loadEngagement()) setEngagementStatus('Your comment was posted.');
         } catch (error) {
             setEngagementStatus(`Your comment could not be posted: ${errorMessage(error)}`, true);
@@ -781,6 +794,7 @@
             return;
         }
         const button = $('#likeButton');
+        if (!button || !currentArticle || !client) return;
         button.disabled = true;
         const isLiked = button.getAttribute('aria-pressed') === 'true';
         try {
@@ -1331,7 +1345,8 @@
         await loadArticleTasks(article, relatedRequest);
     };
 
-    $('#year').textContent = String(new Date().getFullYear());
+    const year = $('#year');
+    if (year) year.textContent = String(new Date().getFullYear());
     setupPolicyModals();
     const initialRoute = getArticleRoute();
     const cachedPreview = readArticlePreview(initialRoute);
@@ -1345,12 +1360,19 @@
     }
 
     updateCommentComposer();
-    $('#likeButton').addEventListener('click', toggleLike);
-    $('#commentButton').addEventListener('click', () => {
-        $('#commentsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-    $('#commentForm').addEventListener('submit', postComment);
-    $('#shareButton').addEventListener('click', shareArticle);
+    const likeButton = $('#likeButton');
+    const commentButton = $('#commentButton');
+    const commentsSection = $('#commentsSection');
+    const commentForm = $('#commentForm');
+    const shareButton = $('#shareButton');
+    if (likeButton) likeButton.addEventListener('click', toggleLike);
+    if (commentButton && commentsSection) {
+        commentButton.addEventListener('click', () => {
+            commentsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    }
+    if (commentForm) commentForm.addEventListener('submit', postComment);
+    if (shareButton) shareButton.addEventListener('click', shareArticle);
 
     requireClient().then(() => {
         client.auth.getUser().then(({ data, error }) => {

@@ -38,7 +38,7 @@
     const inactivityMessage = 'Signed out due to 50 minutes of inactivity. Please log in again.';
     const inactivityTimeoutMs = 50 * 60 * 1000;
     const networkErrorMessage = 'Network error, please refresh.';
-    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|failed to send (?:a )?request to the edge function|supabase|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
+    const networkFailurePattern = /failed to fetch|fetch failed|networkerror|network error|network request failed|load failed|failed to send (?:a )?request to the edge function|sdk|edge function|database (?:is )?(?:unreachable|connection|request|fetch)|functionsfetcherror|err_network|err_connection|internetdisconnected|econn(?:reset|refused|aborted)|etimedout|enotfound|eai_again|connection (?:refused|reset|timed out|failed|lost)|(?:request )?timed out|offline/i;
 
     const normalizeUserMessage = (message) => {
         const text = String(message || '');
@@ -968,7 +968,7 @@
         setStatus(subscriptionsStatus, '', '');
     };
 
-    const renderStorySubmissions = async (items, registeredUsers) => {
+    const renderStorySubmissions = (items) => {
         const list = $('#adminStorySubmissions');
         list.replaceChildren();
         const count = $('#storyCount');
@@ -978,60 +978,24 @@
             return;
         }
 
-        const renderedItems = await Promise.all(items.map(async (submission) => {
+        const renderedItems = items.map((submission) => {
             const item = document.createElement('li');
             const details = document.createElement('div');
             details.append(makeElement('h3', submission.headline || 'Untitled story'));
-            details.append(makeElement('p', `${submission.full_name} · ${submission.email} · ${submission.phone}`));
+            details.append(makeElement('p', `${submission.full_name} · ${submission.email}${submission.phone ? ` · ${submission.phone}` : ''}`));
+            details.append(makeElement('p', `Category: ${submission.category || 'Uncategorized'}`));
             details.append(makeElement('p', `Status: ${submission.status} · Submitted ${formatDate(submission.created_at)}`));
-            details.append(makeElement(
-                'p',
-                `Writer registration: ${registeredUsers.has(submission.user_id) ? 'verified' : 'awaiting verification'}`
-            ));
-            details.append(makeElement('p', `Registration payment reference: ${submission.registration_payment_reference || 'not supplied'}`));
-            details.append(makeElement(
-                'p',
-                `Story fee: ${submission.story_fee_paid ? 'verified' : 'awaiting verification'} · Reference: ${submission.story_payment_reference || 'not supplied'}`
-            ));
+            if (submission.writing_experience) {
+                details.append(makeElement('p', `Writing experience / background: ${submission.writing_experience}`));
+            }
             const excerpt = String(submission.story_body || '');
             details.append(makeElement('p', excerpt.length > 420 ? `${excerpt.slice(0, 417)}…` : excerpt));
 
-            if (submission.document_url) {
-                const { data: signedData, error: signedError } = await client.storage
-                    .from('contributor-docs')
-                    .createSignedUrl(submission.document_url, 60);
-                if (signedError) {
-                    details.append(makeElement('p', normalizeUserMessage(`Verification document unavailable: ${errorMessage(signedError)}`), 'status'));
-                } else {
-                    const documentLink = makeElement('a', 'View verification document');
-                    documentLink.href = signedData.signedUrl;
-                    documentLink.target = '_blank';
-                    documentLink.rel = 'noopener noreferrer';
-                    details.append(documentLink);
-                }
-            }
-
             const actions = document.createElement('div');
             actions.className = 'item-actions';
-            if (!registeredUsers.has(submission.user_id) && submission.registration_payment_reference) {
-                const registrationButton = makeElement('button', 'Verify registration fee');
-                registrationButton.type = 'button';
-                registrationButton.dataset.action = 'verify-registration';
-                registrationButton.dataset.id = String(submission.id);
-                actions.append(registrationButton);
-            }
-            if (!submission.story_fee_paid && submission.story_payment_reference) {
-                const storyFeeButton = makeElement('button', 'Verify story fee');
-                storyFeeButton.type = 'button';
-                storyFeeButton.dataset.action = 'verify-story-fee';
-                storyFeeButton.dataset.id = String(submission.id);
-                actions.append(storyFeeButton);
-            }
             if (submission.status === 'pending_review') {
-                const canApprove = registeredUsers.has(submission.user_id) && submission.story_fee_paid;
                 const approveButton = makeElement('button', 'Approve story');
                 approveButton.type = 'button';
-                approveButton.disabled = !canApprove;
                 approveButton.dataset.action = 'approve-story';
                 approveButton.dataset.id = String(submission.id);
                 const rejectButton = makeElement('button', 'Reject');
@@ -1043,25 +1007,19 @@
             }
             item.append(details, actions);
             return item;
-        }));
+        });
         renderedItems.forEach((item) => list.append(item));
     };
 
     const loadStorySubmissions = async () => {
         const { data, error } = await client
             .from('story_submissions')
-            .select('id,user_id,full_name,email,phone,headline,story_body,document_url,registration_fee_paid,story_fee_paid,registration_payment_reference,story_payment_reference,status,created_at')
+            .select('id,user_id,full_name,email,phone,writing_experience,headline,category,story_body,status,created_at')
             .order('created_at', { ascending: false })
             .limit(100);
         if (error) throw error;
         if (!Array.isArray(data)) throw new Error(networkErrorMessage);
-        const { data: registrations, error: registrationError } = await client
-            .from('story_submissions')
-            .select('user_id')
-            .eq('registration_fee_paid', true);
-        if (registrationError) throw registrationError;
-        const registeredUsers = new Set((registrations || []).map((item) => item.user_id));
-        await renderStorySubmissions(data, registeredUsers);
+        renderStorySubmissions(data);
         setStatus(storySubmissionsStatus, '', '');
     };
 
@@ -1931,46 +1889,20 @@
             requireAdmin();
             const id = button.dataset.id;
             const action = button.dataset.action;
-            if (action === 'verify-registration') {
-                const { data: submission, error: submissionError } = await client
-                    .from('story_submissions')
-                    .select('user_id')
-                    .eq('id', id)
-                    .maybeSingle();
-                if (submissionError) throw submissionError;
-                if (!submission) throw new Error('Story submission was not found.');
-                const { data: updatedRows, error } = await client
-                    .from('story_submissions')
-                    .update({ registration_fee_paid: true })
-                    .eq('user_id', submission.user_id)
-                    .select('id');
-                if (error) throw error;
-                if (!updatedRows || updatedRows.length === 0) throw new Error('Writer registration was not updated.');
-            } else if (action === 'verify-story-fee') {
-                const { data, error } = await client
-                    .from('story_submissions')
-                    .update({ story_fee_paid: true })
-                    .eq('id', id)
-                    .select('id')
-                    .maybeSingle();
-                if (error) throw error;
-                if (!data) throw new Error('Story fee was not updated.');
-            } else {
-                const approved = action === 'approve-story';
-                const { data, error } = await client
-                    .from('story_submissions')
-                    .update({
-                        status: approved ? 'approved' : 'rejected',
-                        reviewed_at: new Date().toISOString(),
-                        reviewed_by: adminUser.id
-                    })
-                    .eq('id', id)
-                    .eq('status', 'pending_review')
-                    .select('id')
-                    .maybeSingle();
-                if (error) throw error;
-                if (!data) throw new Error('Story review was not updated.');
-            }
+            const approved = action === 'approve-story';
+            const { data, error } = await client
+                .from('story_submissions')
+                .update({
+                    status: approved ? 'approved' : 'rejected',
+                    reviewed_at: new Date().toISOString(),
+                    reviewed_by: adminUser.id
+                })
+                .eq('id', id)
+                .eq('status', 'pending_review')
+                .select('id')
+                .maybeSingle();
+            if (error) throw error;
+            if (!data) throw new Error('Story review was not updated.');
             await loadStorySubmissions();
             setStatus(storySubmissionsStatus, 'Story review updated.', 'success');
         } catch (error) {
