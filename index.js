@@ -555,7 +555,7 @@
             spotlightTransitionTimer = window.setTimeout(() => {
                 spotlightTransitionTimer = null;
                 paint();
-            }, 300);
+            }, 180);
         } else {
             paint();
         }
@@ -663,22 +663,10 @@
     };
 
     const setupSpotlight = () => {
-        const pauseReasons = new Set();
-        const updatePauseState = (reason, shouldPause) => {
-            if (shouldPause) pauseReasons.add(reason);
-            else pauseReasons.delete(reason);
-            spotlightPaused = pauseReasons.size > 0;
-        };
         $('#spotlightPrevious').addEventListener('click', () => showSpotlight(spotlightIndex - 1));
         $('#spotlightNext').addEventListener('click', () => showSpotlight(spotlightIndex + 1));
-        latestShowcase.addEventListener('mouseenter', () => updatePauseState('hover', true));
-        latestShowcase.addEventListener('mouseleave', () => updatePauseState('hover', false));
-        latestShowcase.addEventListener('focusin', () => updatePauseState('focus', true));
-        latestShowcase.addEventListener('focusout', (event) => {
-            if (!latestShowcase.contains(event.relatedTarget)) updatePauseState('focus', false);
-        });
         showcaseViewport.addEventListener('touchstart', (event) => {
-            updatePauseState('touch', true);
+            spotlightPaused = true;
             spotlightTouchStartX = event.changedTouches[0] ? event.changedTouches[0].clientX : null;
         }, { passive: true });
         showcaseViewport.addEventListener('touchend', (event) => {
@@ -687,18 +675,18 @@
                 showSpotlight(spotlightIndex + (endX < spotlightTouchStartX ? 1 : -1));
             }
             spotlightTouchStartX = null;
-            updatePauseState('touch', false);
+            spotlightPaused = false;
         }, { passive: true });
         showcaseViewport.addEventListener('touchcancel', () => {
             spotlightTouchStartX = null;
-            updatePauseState('touch', false);
+            spotlightPaused = false;
         }, { passive: true });
         if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             window.setInterval(() => {
                 if (!spotlightPaused && !document.hidden && spotlightStories.length > 1) {
                     showSpotlight(spotlightIndex + 1);
                 }
-            }, 2800);
+            }, 3000);
         }
     };
 
