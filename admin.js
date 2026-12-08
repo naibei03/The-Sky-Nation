@@ -577,7 +577,7 @@
         if (!publicationType) return;
         const isVideo = publicationType.value === 'video';
         const videoUrlField = $('#videoUrlField');
-        const videoUrl = $('#videoUrl');
+        const videoUrl = $('#video-url');
         const inlineArticleImage = $('#inlineArticleImage');
         const articleImageLabel = $('#articleImageLabel');
         if (videoUrlField) videoUrlField.hidden = !isVideo;
@@ -1306,7 +1306,7 @@
         setArticleEditorContent(article.content || '');
         setValue('#publicationType', article.content_type === 'video' ? 'video' : 'article');
         setValue('#publicationStatus', article.publication_status === 'draft' ? 'draft' : 'published');
-        setValue('#videoUrl', article.video_url || '');
+        setValue('#video-url', article.video_url || '');
         const articleBreaking = $('#articleBreaking');
         const articlePremium = $('#articlePremium');
         if (articleBreaking) articleBreaking.checked = Boolean(article.is_breaking);
@@ -1382,6 +1382,54 @@
         if (!file) return;
         await uploadInlineImage(file, getArticleEditorRange());
         if (input) input.value = '';
+    };
+
+    const uploadVideoFile = async (event) => {
+        const input = event.currentTarget;
+        const status = $('#video-upload-status');
+        const file = input && input.files ? input.files[0] : null;
+        if (!input || !file) return;
+        input.disabled = true;
+        try {
+            requireClient();
+            requireAdmin();
+            if (!/\.mp4$/i.test(file.name)) {
+                throw new Error('Choose an MP4 file so social channels receive a downloadable .mp4 video.');
+            }
+            if (file.size > 100 * 1024 * 1024) {
+                throw new Error('The video must be 100 MB or smaller.');
+            }
+            if (file.type && file.type !== 'video/mp4' && file.type !== 'application/octet-stream') {
+                throw new Error('The selected file is not an MP4 video.');
+            }
+
+            const safeFilename = file.name.normalize('NFKD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-zA-Z0-9._-]+/g, '-')
+                .replace(/^-+|-+$/g, '') || 'video.mp4';
+            const path = `uploads/${Date.now()}-${safeFilename}`;
+            setStatus(status, 'Uploading video...', '');
+            const { error } = await client.storage.from('videos').upload(path, file, {
+                cacheControl: '3600',
+                contentType: 'video/mp4',
+                upsert: false
+            });
+            if (error) throw error;
+
+            const { data } = client.storage.from('videos').getPublicUrl(path);
+            const publicUrl = data && safeHttpUrl(data.publicUrl);
+            if (!publicUrl || !/\.mp4(?:$|[?#])/i.test(publicUrl)) {
+                throw new Error('Supabase did not return a valid public MP4 URL.');
+            }
+            setValue('#video-url', publicUrl);
+            setStatus(status, 'Video uploaded', 'success');
+        } catch (error) {
+            setStatus(status, `Video upload failed: ${errorMessage(error)}`, 'error');
+            console.error('Uploading an admin video failed:', error);
+        } finally {
+            input.value = '';
+            input.disabled = false;
+        }
     };
 
     const clipboardImageFiles = async (clipboardData) => {
@@ -1469,7 +1517,7 @@
         const editingArticleId = $('#editingArticleId');
         const publicationType = $('#publicationType');
         const publicationStatusField = $('#publicationStatus');
-        const videoUrlField = $('#videoUrl');
+        const videoUrlField = $('#video-url');
         const articleImage = $('#articleImage');
         const articleTitleField = $('#articleTitle');
         const articleCategory = $('#articleCategory');
@@ -2095,6 +2143,7 @@
         cancelArticleEdit();
     });
     on('#inlineArticleImage', 'change', insertInlineArticleImage);
+    on('#video-file-input', 'change', uploadVideoFile);
     on('#publicationType', 'change', updatePublicationType);
     if (webhookInput) webhookInput.addEventListener('change', () => {
         try {

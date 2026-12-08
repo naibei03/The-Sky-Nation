@@ -342,8 +342,11 @@
                             <div id="editArticleImagePreview" hidden></div>
                         </div>
                         <div class="field" id="videoUrlField" hidden>
-                            <label for="videoUrl">Video URL</label>
-                            <input id="videoUrl" type="url" maxlength="2048" placeholder="https://youtu.be/... or direct .mp4 URL">
+                            <label for="video-url">Video URL</label>
+                            <input id="video-url" type="url" maxlength="2048" placeholder="https://youtu.be/... or direct .mp4 URL">
+                            <input id="video-file-input" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" aria-label="Upload an MP4 video, up to 100 MB">
+                            <small id="video-upload-status" role="status" aria-live="polite"></small>
+                            <small>Uploaded files must be MP4 and 100 MB or smaller; WebM and QuickTime files are not converted.</small>
                             <small>YouTube links and direct MP4, WebM, or Ogg video URLs are supported.</small>
                         </div>
                         <div class="field full">
