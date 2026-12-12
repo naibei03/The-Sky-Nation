@@ -37,13 +37,7 @@
         login: $('#loginModal'),
         forgotPassword: $('#forgotPasswordModal'),
         postTopic: $('#postTopicModal'),
-        storySubmission: $('#storySubmissionModal'),
-        about: $('#aboutModal'),
-        editorial: $('#editorialModal'),
-        contact: $('#contactModal'),
-        privacy: $('#privacyModal'),
-        cookies: $('#cookiesModal'),
-        terms: $('#termsModal')
+        storySubmission: $('#storySubmissionModal')
     };
 
     const homepageArticlesCacheKey = 'skyNation.homepageArticles.v1';
@@ -475,17 +469,21 @@
 
     const appendCardImage = (container, article, className, loading = 'lazy') => {
         const imageUrl = safeImageUrl(article.image_url);
-        if (!imageUrl) {
-            container.append(makeElement('span', 'Image unavailable', 'image-placeholder'));
-            return;
-        }
         const image = document.createElement('img');
         image.className = className;
-        image.src = imageUrl;
-        image.alt = `Illustrative image for ${article.title || 'news story'}`;
+        image.src = imageUrl || '/article-image-placeholder.svg';
+        image.alt = imageUrl
+            ? `Illustrative image for ${article.title || 'news story'}`
+            : 'The Sky Nation';
         image.loading = loading;
         image.decoding = 'async';
         if (loading === 'eager') image.fetchPriority = 'high';
+        image.addEventListener('error', () => {
+            if (image.dataset.fallbackApplied) return;
+            image.dataset.fallbackApplied = 'true';
+            image.alt = 'The Sky Nation';
+            image.src = '/article-image-placeholder.svg';
+        }, { once: true });
         container.append(image);
     };
 
@@ -859,18 +857,15 @@
         return data.user || null;
     };
 
-    const hasActiveSubscription = async (userId) => {
+    const getCurrentSessionUser = async () => {
         await requireClient();
-        const { data, error } = await client
-            .from('subscriptions')
-            .select('id')
-            .eq('user_id', userId)
-            .eq('status', 'active')
-            .lte('starts_at', new Date().toISOString())
-            .gt('ends_at', new Date().toISOString())
-            .limit(1);
+        const { data, error } = await client.auth.getSession();
         if (error) throw error;
-        return Array.isArray(data) && data.length > 0;
+        const user = data.session ? data.session.user : null;
+        if (user && !user.email_confirmed_at) {
+            throw new Error('Confirm your email address before using your account.');
+        }
+        return user;
     };
 
     const openStorySubmission = async (user) => {
@@ -1228,9 +1223,10 @@
                 const originalButtonText = submitButton.textContent;
                 submitButton.disabled = true;
                 submitButton.textContent = 'Processing…';
+                showInlineMessage(message, 'Requesting the M-Pesa PIN prompt…', false);
                 try {
                     await requireClient();
-                    const user = await getCurrentUser();
+                    const user = await getCurrentSessionUser();
                     if (!user) {
                         pendingSubscribe = true;
                         closeAllModals();
@@ -1241,11 +1237,6 @@
                     }
                     activeUser = user;
                     setLoginButton(user);
-                    updateAccountStatusBadge(user);
-                    if (await hasActiveSubscription(user.id)) {
-                        showInlineMessage(message, 'Your account already has an active subscription.', false);
-                        return;
-                    }
                     const fullName = String(
                         user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)
                         || accountDisplayName(user)
@@ -1546,13 +1537,6 @@
                 openModal(modals.login);
             }
         });
-
-        $('#aboutLink').addEventListener('click', (event) => { event.preventDefault(); openModal(modals.about); });
-        $('#editorialLink').addEventListener('click', (event) => { event.preventDefault(); openModal(modals.editorial); });
-        $('#contactLink').addEventListener('click', (event) => { event.preventDefault(); openModal(modals.contact); });
-        $('#privacyLink').addEventListener('click', (event) => { event.preventDefault(); openModal(modals.privacy); });
-        $('#cookiesLink').addEventListener('click', (event) => { event.preventDefault(); openModal(modals.cookies); });
-        $('#termsLink').addEventListener('click', (event) => { event.preventDefault(); openModal(modals.terms); });
 
         $$('.close-btn, .policy-close').forEach((button) => button.addEventListener('click', closeAllModals));
         Object.values(modals).forEach((modal) => {

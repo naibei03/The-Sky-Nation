@@ -1,0 +1,64 @@
+:root {
+    color-scheme: light;
+    font-family: Arial, Helvetica, sans-serif;
+    color: #172033;
+    background: #f3f6fb;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; line-height: 1.7; }
+
+a { color: #0756a4; }
+
+.site-header, main, .site-footer {
+    width: min(100% - 2rem, 920px);
+    margin-inline: auto;
+}
+
+.site-header {
+    padding: 1.25rem 0;
+    border-bottom: 1px solid #d6deea;
+}
+
+.brand {
+    color: #072760;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.25rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.site-nav, .site-footer nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1rem;
+    margin-top: 0.6rem;
+}
+
+.site-nav a, .site-footer nav a { font-size: 0.92rem; }
+
+main {
+    min-height: 65vh;
+    margin-block: 2rem;
+    padding: clamp(1.25rem, 4vw, 2.5rem);
+    border: 1px solid #e0e6ef;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 8px 26px rgb(15 23 42 / 5%);
+}
+
+h1, h2, h3 { color: #072760; font-family: Georgia, "Times New Roman", serif; }
+h1 { margin-top: 0; line-height: 1.25; }
+li { margin-block: 0.35rem; }
+
+.site-footer {
+    padding: 1rem 0 2rem;
+    border-top: 1px solid #d6deea;
+    color: #46546b;
+}
+
+@media (max-width: 520px) {
+    .site-header, main, .site-footer { width: min(100% - 1rem, 920px); }
+    main { margin-block: 1rem; }
+}

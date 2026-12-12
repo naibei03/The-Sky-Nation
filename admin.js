@@ -1574,6 +1574,16 @@
             setStatus(publishStatus, 'The image must be 8 MB or smaller.', 'error');
             return;
         }
+        if (
+            publicationStatus === 'published'
+            && type === 'article'
+            && !file
+            && !(isEditing && safeHttpUrl(editingArticle.image_url))
+        ) {
+            setStatus(publishStatus, 'Add a featured image before publishing this article.', 'error');
+            articleImage.focus();
+            return;
+        }
 
         const articleTitle = articleTitleField.value.trim();
         const articleSummary = serializeArticleEditor().trim();

@@ -905,16 +905,20 @@
             card.href = articleUrl(item);
             const imageWrap = makeElement('div', undefined, 'related-image');
             const imageUrl = safeImageUrl(item.image_url);
-            if (imageUrl) {
-                const image = document.createElement('img');
-                image.src = imageUrl;
-                image.alt = `Illustrative image for ${item.title || 'news story'}`;
-                image.loading = 'lazy';
-                image.decoding = 'async';
-                imageWrap.append(image);
-            } else {
-                imageWrap.append(makeElement('span', 'Image unavailable'));
-            }
+            const image = document.createElement('img');
+            image.src = imageUrl || '/article-image-placeholder.svg';
+            image.alt = imageUrl
+                ? `Illustrative image for ${item.title || 'news story'}`
+                : 'The Sky Nation';
+            image.loading = 'lazy';
+            image.decoding = 'async';
+            image.addEventListener('error', () => {
+                if (image.dataset.fallbackApplied) return;
+                image.dataset.fallbackApplied = 'true';
+                image.alt = 'The Sky Nation';
+                image.src = '/article-image-placeholder.svg';
+            }, { once: true });
+            imageWrap.append(image);
             const copy = makeElement('div', undefined, 'related-copy');
             copy.append(makeElement('span', item.category || 'News', 'related-category'));
             copy.append(makeElement('h3', item.title || 'Untitled story'));
@@ -995,6 +999,12 @@
                     image = document.createElement('img');
                     image.id = 'article-image';
                     image.src = parsed.href;
+                    image.addEventListener('error', () => {
+                        if (image.dataset.fallbackApplied) return;
+                        image.dataset.fallbackApplied = 'true';
+                        image.alt = 'The Sky Nation';
+                        image.src = '/article-image-placeholder.svg';
+                    }, { once: true });
                     figure.append(image);
                 }
                 image.alt = `Illustrative image for ${article.title || 'news story'}`;
@@ -1002,10 +1012,18 @@
                 image.decoding = 'async';
                 image.fetchPriority = 'high';
             } else {
-                figure.replaceChildren(makeElement('span', 'Image unavailable', 'image-placeholder'));
+                const fallbackImage = document.createElement('img');
+                fallbackImage.id = 'article-image';
+                fallbackImage.src = '/article-image-placeholder.svg';
+                fallbackImage.alt = 'The Sky Nation';
+                figure.replaceChildren(fallbackImage);
             }
         } else {
-            figure.replaceChildren(makeElement('span', 'Image unavailable', 'image-placeholder'));
+            const fallbackImage = document.createElement('img');
+            fallbackImage.id = 'article-image';
+            fallbackImage.src = '/article-image-placeholder.svg';
+            fallbackImage.alt = 'The Sky Nation';
+            figure.replaceChildren(fallbackImage);
         }
     };
 
